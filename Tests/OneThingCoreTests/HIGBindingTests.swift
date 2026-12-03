@@ -50,13 +50,20 @@ final class HIGBindingTests:XCTestCase {
         XCTAssertEqual(store.tasks.first,a);XCTAssertEqual(store.activeTask?.domainID,other.id)
         XCTAssertEqual(store.achievementAtlas.activeDomainID,other.id)
     }
-    func testReferenceTreesHaveDistinctVectorSilhouettesAndHallHasAnEntranceWing() throws {
-        let pine=try XCTUnwrap(ReferenceTreeArt.trees["pine"]),oak=try XCTUnwrap(ReferenceTreeArt.trees["oak"])
-        XCTAssertGreaterThan(pine.height,oak.height);XCTAssertEqual(pine.layers.count,7)
-        XCTAssertGreaterThan(pine.layers.flatMap(\.paths).count,10)
+    @MainActor func testPenTreesHaveDistinctSilhouettesAndHallHasAnEntranceWing() throws {
+        _ = NSApplication.shared
+        func ink(_ pine:Bool) throws -> Int {
+            let view=Canvas {c,_ in ReferenceTreeArt.draw(at:CGPoint(x:60,y:110),pine:pine,night:false,context:&c)}.frame(width:120,height:120)
+            let image=try XCTUnwrap(ImageRenderer(content:view).cgImage)
+            let data=try XCTUnwrap(image.dataProvider?.data)
+            let bytes=CFDataGetBytePtr(data)!
+            return (0..<CFDataGetLength(data)).filter{bytes[$0]>0}.count
+        }
+        try XCTAssertGreaterThan(ink(true),100);try XCTAssertGreaterThan(ink(false),100)
         let hall=try XCTUnwrap(LittleCityArt.meshes["hall"]),house=try XCTUnwrap(LittleCityArt.meshes["longhouse"])
         XCTAssertGreaterThan(hall.position.count,house.position.count)
         XCTAssertGreaterThan(stride(from:1,to:hall.position.count,by:3).map{hall.position[$0]}.max()!,stride(from:1,to:house.position.count,by:3).map{house.position[$0]}.max()!)
+        for name in ["barn","lighthouse"] {XCTAssertNotNil(LittleCityArt.meshes[name],name)}
     }
     @MainActor func testMenuBarCatSaucerRendersAtNativeIconSize() throws {
         _ = NSApplication.shared

@@ -32,6 +32,13 @@ final class FocusStore {
     @ObservationIgnored private var beforeFeedback: FocusAppState = .focusing
     @ObservationIgnored private let exporter: any ObsidianExporting
 
+    var visibleTasks:[FocusTask] {
+        tasks.filter { task in
+            let domainID=task.domainID ?? achievementAtlas.milestones.first{ $0.id == (task.milestoneID ?? task.goalID) }?.domainID
+            return domainID == nil || domainID == achievementAtlas.activeDomainID
+        }
+    }
+
     var remainingSeconds: Int {
         max(0, Int(ceil(Double(activeTask?.plannedSeconds ?? 0) - elapsedSeconds)))
     }
@@ -69,6 +76,16 @@ final class FocusStore {
             let preserved=Set(referencedTasks.compactMap(\.milestoneID)+referencedTasks.compactMap(\.goalID)+data.goals.map(\.id))
             world.migrateJourney(preserving:preserved)
             if world.city==nil {world.cityPieces=[]}
+            data.achievementAtlas=world
+            try persistence.save(data)
+        }
+        if var world=data.achievementAtlas,(world.layoutVersion ?? 0)<2 {
+            world.compactDomains()
+            data.achievementAtlas=world
+            try persistence.save(data)
+        }
+        if var world=data.achievementAtlas,world.journeyAnchor==nil {
+            world.anchorJourney()
             data.achievementAtlas=world
             try persistence.save(data)
         }

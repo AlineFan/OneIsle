@@ -8,6 +8,8 @@ struct AtlasGeography {
     let land: [Bool]
     let distance: [Double]
     let contours: [[CGPoint]]
+    /// Near-shore wave lines for the drawn scenery only (shores 0-2 stay undrawn legacy).
+    let sceneryContours: [[CGPoint]]
     let bridges: [(AtlasPoint, AtlasPoint)] = [
         (AtlasPoint(x:455,y:377),AtlasPoint(x:480,y:430)),
         (AtlasPoint(x:628,y:218),AtlasPoint(x:682,y:231))
@@ -48,12 +50,22 @@ struct AtlasGeography {
             }
             return result
         }
-        let w=Self.columns,h=Self.rows
         // Scanline rasterization keeps both generation and collision queries inexpensive.
+        let mask=Self.rasterize(shores)
+        land=mask
+        // Exact Euclidean distance avoids the octagonal rings of a chamfer transform.
+        let field=Self.distanceField(mask:mask,ripple:true)
+        distance=field
+        // Isolines follow every island and channel instead of a repeated wave pattern.
+        contours=Self.isolines(field:field,maxLevel:110)
+        sceneryContours=Self.isolines(field:Self.distanceField(mask:Self.rasterize(Array(shores.dropFirst(3))),ripple:true),maxLevel:52)
+    }
+    static func rasterize(_ polygons:[[CGPoint]],origin:CGPoint = .zero,cell:Double = Self.cell,columns:Int = Self.columns,rows:Int = Self.rows)->[Bool] {
+        let w=columns,h=rows
         var mask=[Bool](repeating:false,count:w*h)
-        for polygon in shores {
+        for polygon in polygons {
             for row in 0..<h {
-                let y=Double(row)*Self.cell
+                let y=origin.y+Double(row)*cell
                 var crossings:[Double]=[]
                 for i in polygon.indices {
                     let a=polygon[i],b=polygon[(i+1)%polygon.count]
@@ -61,13 +73,15 @@ struct AtlasGeography {
                 }
                 crossings.sort()
                 for i in stride(from:0,to:crossings.count-1,by:2) {
-                    let lo=max(0,Int(ceil(crossings[i]/Self.cell))),hi=min(w-1,Int(floor(crossings[i+1]/Self.cell)))
+                    let lo=max(0,Int(ceil((crossings[i]-origin.x)/cell))),hi=min(w-1,Int(floor((crossings[i+1]-origin.x)/cell)))
                     if lo<=hi {for x in lo...hi {mask[row*w+x]=true}}
                 }
             }
         }
-        land=mask
-        // Exact Euclidean distance avoids the octagonal rings of a chamfer transform.
+        return mask
+    }
+    static func distanceField(mask:[Bool],columns:Int = Self.columns,rows:Int = Self.rows,cell:Double = Self.cell,ripple:Bool)->[Double] {
+        let w=columns,h=rows
         func squaredDistance(_ values:[Double])->[Double] {
             let count=values.count
             var sites=[Int](repeating:0,count:count),edges=[Double](repeating:0,count:count+1)
@@ -95,23 +109,28 @@ struct AtlasGeography {
         }
         for x in 0..<w {
             let column=squaredDistance((0..<h).map{field[$0*w+x]})
-            for y in 0..<h {field[y*w+x]=sqrt(column[y])*2}
+            for y in 0..<h {field[y*w+x]=sqrt(column[y])*cell}
         }
-        for y in 0..<h {for x in 0..<w where !mask[y*w+x] {
-            let ripple=0.55*sin(Double(x)/3.7+Double(y)/5.1)+0.35*sin(Double(y)/2.7-Double(x)/6.3)
-            field[y*w+x] += ripple*min(1,field[y*w+x]/8)
-        }}
-        distance=field
-        // Isolines follow every island and channel instead of a repeated wave pattern.
+        if ripple {for y in 0..<h {for x in 0..<w where !mask[y*w+x] {
+            let r=0.55*sin(Double(x)/3.7+Double(y)/5.1)+0.35*sin(Double(y)/2.7-Double(x)/6.3)
+            field[y*w+x] += r*min(1,field[y*w+x]/8)
+        }}}
+        return field
+    }
+    static func isolines(field:[Double],origin:CGPoint = .zero,cell:Double = Self.cell,columns:Int = Self.columns,rows:Int = Self.rows,maxLevel:Double)->[[CGPoint]] {
+        let w=columns,h=rows
         var lines:[[CGPoint]]=[]
-        for level in stride(from:3.0,through:110,by:3.2) {
+        // Geometric spacing: rings sit densest at the shoreline and thin out toward the open sea.
+        var level=2.0
+        while level<=maxLevel {
+            defer {level*=1.25}
             var segments:[CGPoint]=[]
             for y in 0..<(h-1) {for x in 0..<(w-1) {
                 let index=y*w+x
                 let v0=field[index],v1=field[index+1],v2=field[index+w+1],v3=field[index+w]
                 if min(v0,v1,v2,v3)>=level || max(v0,v1,v2,v3)<level {continue}
                 let ids=[index,index+1,index+w+1,index+w]
-                let coords=[CGPoint(x:x*2,y:y*2),CGPoint(x:x*2+2,y:y*2),CGPoint(x:x*2+2,y:y*2+2),CGPoint(x:x*2,y:y*2+2)]
+                let coords=[CGPoint(x:origin.x+Double(x)*cell,y:origin.y+Double(y)*cell),CGPoint(x:origin.x+Double(x)*cell+cell,y:origin.y+Double(y)*cell),CGPoint(x:origin.x+Double(x)*cell+cell,y:origin.y+Double(y)*cell+cell),CGPoint(x:origin.x+Double(x)*cell,y:origin.y+Double(y)*cell+cell)]
                 var hits:[CGPoint]=[]
                 for edge in 0..<4 {
                     let next=(edge+1)%4,a=field[ids[edge]],b=field[ids[next]]
@@ -125,7 +144,7 @@ struct AtlasGeography {
             }}
             lines.append(segments)
         }
-        contours=lines
+        return lines
     }
     func index(_ p:AtlasPoint)->Int {min(Self.rows-1,max(0,Int((p.y/2).rounded())))*Self.columns+min(Self.columns-1,max(0,Int((p.x/2).rounded())))}
     func isLand(_ p:AtlasPoint)->Bool {land[index(p)]}

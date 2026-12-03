@@ -25,6 +25,20 @@ for(const [name,w,d,floors,color] of [['cottage',1,1,1,2],['townhouse',1,1,2,1],
   out.hall.position=out.hall.position.map((v,i)=>i%3===2?v*0.5:v);
 }
 { const terrain=new TerrainBuilder(77).rect(4,4,30,30,1).build(); const b=new TownBuilder(emptyWorld(77),terrain);b.tower(10,10,{floors:2}); const plan=resolveShape(b.world,terrain),s=plan.structures.get(plan.structureAt.get(key(10,1,10)));out.tower=pack(allGenerators().build(s,plan,allParts()).mesh,10.5,CELL_H,10.5); }
+// Upstream lighthouse generator (ringed shaft, gallery and lamp room), five floors tall.
+{
+ const terrain=new TerrainBuilder(77).rect(4,4,30,30,1).build(),b=new TownBuilder(emptyWorld(77),terrain);
+ b.stack('lighthouse',10,10,{floors:5});
+ const plan=resolveShape(b.world,terrain),s=plan.structures.get(plan.structureAt.get(key(10,1,10)));
+ out.lighthouse=pack(allGenerators().build(s,plan,allParts()).mesh,10.5,CELL_H,10.5);
+}
+// Upstream barn (rule R-H18): a long one-storey house beside a garden reads as a barn.
+{
+ const terrain=new TerrainBuilder(77).rect(4,4,34,34,1).build(),b=new TownBuilder(emptyWorld(77),terrain);
+ b.house(10,10,{w:4,d:2,color:3});b.garden(15,9,17,12);
+ const plan=resolveShape(b.world,terrain),s=plan.structures.get(plan.structureAt.get(key(10,1,10)));
+ out.barn=pack(allGenerators().build(s,plan,allParts()).mesh,12,CELL_H,11);
+}
 {
  const terrain=new TerrainBuilder(77).rect(4,4,30,30,1).build(),b=new TownBuilder(emptyWorld(77),terrain);
  b.stack('windmill',10,10,{floors:2});

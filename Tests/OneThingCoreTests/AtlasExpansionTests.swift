@@ -93,6 +93,43 @@ final class AtlasExpansionTests:XCTestCase {
         let wall=[AtlasPoint(x:-1000,y:-1000),AtlasPoint(x:1000,y:-1000),AtlasPoint(x:1000,y:1000),AtlasPoint(x:-1000,y:1000)]
         XCTAssertThrowsError(try AtlasDomainGeometry.expanded(d,avoiding:[wall]))
     }
+    func testCompactDomainsPullsClusterTogetherAndPreservesContents() {
+        var world=AchievementAtlas.initial()
+        let d0=world.domains[0]
+        world.plant(title:"随行小屋",note:"成绩",kind:.cottage,at:d0.center,domain:d0)
+        let achievement=world.achievements.first{$0.domainID==d0.id}!
+        // Drag two domains far out, simulating the old sparse spiral layout.
+        for (index,delta) in [(1,(900.0,-300.0)),(2,(-500.0,800.0))] {
+            world.domains[index].center.x+=delta.0;world.domains[index].center.y+=delta.1
+            world.domains[index].outline=world.domains[index].outline.map{AtlasPoint(x:$0.x+delta.0,y:$0.y+delta.1)}
+        }
+        let before=world.domains
+        let gapBefore=before[0].center.distance(to:before[1].center)
+        world.compactDomains()
+        XCTAssertEqual(world.layoutVersion,2)
+        XCTAssertEqual(world.domains.count,before.count)
+        XCTAssertLessThan(world.domains[0].center.distance(to:world.domains[1].center),gapBefore)
+        for i in world.domains.indices {
+            for j in world.domains.indices where j>i {
+                // Coastlines never overlap, measured on the real polygons.
+                let a=AtlasDomainGeometry.landPath(world.domains[i].landPolygons),b=AtlasDomainGeometry.landPath(world.domains[j].landPolygons)
+                XCTAssertLessThan(pathArea(a.intersection(b)),1,"domains must keep a water gap")
+            }
+            // Shape preserved: only translated, never scaled or re-cut.
+            XCTAssertEqual(world.domains[i].outline.count,before[i].outline.count)
+        }
+        // Domain contents translate by the same delta as their domain.
+        let moved=world.achievements.first{$0.id==achievement.id}!
+        XCTAssertEqual(moved.position.x-achievement.position.x,world.domains[0].center.x-d0.center.x,accuracy:1e-9)
+        XCTAssertEqual(moved.position.y-achievement.position.y,world.domains[0].center.y-d0.center.y,accuracy:1e-9)
+        // A second pass barely wobbles around the settled layout and never drifts.
+        let settled=world.domains.map(\.center)
+        world.compactDomains()
+        for i in world.domains.indices {
+            XCTAssertEqual(world.domains[i].center.x,settled[i].x,accuracy:2)
+            XCTAssertEqual(world.domains[i].center.y,settled[i].y,accuracy:2)
+        }
+    }
 }
 private final class ExpansionPersistence:PersistenceProtocol {
     var data=StoredData(),fail=false

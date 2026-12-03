@@ -15,7 +15,7 @@ struct AtlasFestiveLayer:View {
                 if palette.night {
                     var sea=context;sea.clip(to:land,options:.inverse)
                     for a in world.achievements where a.isPlaced && a.kind == .lighthouse {
-                        let origin=CGPoint(x:a.position.x,y:a.position.y-64)
+                        let origin=CGPoint(x:a.position.x,y:a.position.y-70)
                         sea.fill(Self.beam(at:origin,time:time),with:.radialGradient(Gradient(colors:[Theme.color(hex:0xFFE2A0).opacity(0.28),.clear]),center:origin,startRadius:0,endRadius:280))
                     }
                 }
@@ -23,9 +23,6 @@ struct AtlasFestiveLayer:View {
                 for domain in world.domains {
                     let buildings=world.achievements.filter{$0.domainID==domain.id && $0.isPlaced && !$0.kind.isPlant}.prefix(10)
                     let anchors=buildings.map(\.position)+world.checkpoints.filter{$0.domainID==domain.id}.map(\.position)
-                    for pair in zip(anchors,anchors.dropFirst()) where pair.0.distance(to:pair.1)<190 {
-                        Self.garland(from:CGPoint(x:pair.0.x,y:pair.0.y-25),to:CGPoint(x:pair.1.x,y:pair.1.y-25),time:time,context:&context,palette:palette)
-                    }
                     for p in anchors {Self.wreath(at:CGPoint(x:p.x,y:p.y-9),context:&context,palette:palette)}
                     for marker in world.checkpoints.filter({$0.domainID==domain.id && $0.completed}).prefix(2) {
                         let p=CGPoint(x:marker.position.x+43,y:marker.position.y+13)

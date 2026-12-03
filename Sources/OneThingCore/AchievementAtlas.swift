@@ -10,7 +10,7 @@ struct MapDomain:Identifiable,Codable,Equatable {
     let id:UUID
     var name:String
     var accent:UInt32
-    let center:AtlasPoint
+    var center:AtlasPoint
     var radiusX:Double
     var radiusY:Double
     let seed:UInt64
@@ -77,14 +77,44 @@ struct AchievementAtlas:Codable,Equatable {
     var activeDomainID:UUID
     var city:[CityPiece]?=nil
     var journeyVersion:Int?=nil
+    var layoutVersion:Int?=nil
     var milestoneMarkers:[AtlasCheckpoint]?=nil
     var festiveOverride:Bool?=nil
     var festiveEnabled:Bool {festiveOverride ?? checkpoints.contains{$0.completed}}
-    // A fixed island outside editable domains keeps the departure point independent of deletion.
-    var journeyOrigin:AtlasPoint {AtlasPoint(x:(54-480)*1.3,y:(253-300)*1.3)}
+    var journeyAnchor:AtlasPoint?=nil
+    private static let legacyOrigin=AtlasPoint(x:(54-480)*1.3,y:(253-300)*1.3)
+    var journeyOrigin:AtlasPoint {journeyAnchor ?? Self.legacyOrigin}
+    // Locate once beside the actual domain cluster, then persist independently of deletion.
+    mutating func anchorJourney() {
+        guard journeyAnchor==nil else{return}
+        let polygons=domains.flatMap(\.landPolygons),points=polygons.flatMap{$0}
+        guard !points.isEmpty else{return}
+        func clearance(_ p:AtlasPoint)->Double {
+            if polygons.contains(where:{AtlasDomainGeometry.contains(p,in:$0)}) {return 0}
+            return polygons.flatMap { poly in poly.indices.map { i -> Double in
+                let a=poly[i],b=poly[(i+1)%poly.count],dx=b.x-a.x,dy=b.y-a.y
+                let t=max(0,min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/max(0.0001,dx*dx+dy*dy)))
+                return p.distance(to:AtlasPoint(x:a.x+t*dx,y:a.y+t*dy))
+            }}.min() ?? 0
+        }
+        let oldClearance=clearance(Self.legacyOrigin)
+        if oldClearance>=50 && oldClearance<180 {journeyAnchor=Self.legacyOrigin;return}
+        let left=points.map(\.x).min()!-120,right=points.map(\.x).max()!+120
+        let top=points.map(\.y).min()!-120,bottom=points.map(\.y).max()!+120
+        let center=AtlasPoint(x:(left+right)/2,y:(top+bottom)/2),step=max(40,max(right-left,bottom-top)/40)
+        var best=Self.legacyOrigin,score=Double.infinity
+        for y in stride(from:top,through:bottom,by:step) {for x in stride(from:left,through:right,by:step) {
+            let p=AtlasPoint(x:x,y:y),gap=clearance(p)
+            guard gap>=60 else{continue}
+            let value=p.distance(to:center)+gap*2
+            if value<score {best=p;score=value}
+        }}
+        journeyAnchor=best
+        for i in milestones.indices {milestones[i].route=journeyRoute(to:milestones[i].position)}
+    }
     var activeDomain:MapDomain {domains.first{$0.id==activeDomainID} ?? domains[0]}
     static let pigments:[UInt32]=[0x7FA372,0x6590AF,0xCE9B4B,0xC66D57,0x92749A]
-    static let roofs:[UInt32]=[0x477CA3,0xD9A03C,0xD66335,0x67B858,0x8E9599]
+    static let roofs:[UInt32]=[0x47788D,0xC79940,0xC5522F,0x7EAA61,0x8E9599]
     static func initial(goals:[AtlasGoal]=[],history:[FocusRecord]=[])->Self {
         let names=["AI 研发领域","产品与设计","阅读与写作"]
         let domains=[0,2,1].enumerated().map { i,shore -> MapDomain in
@@ -95,7 +125,7 @@ struct AchievementAtlas:Codable,Equatable {
         }
         let bridges=AtlasGeography.shared.bridges
         let links=[DomainLink(from:domains[0].id,to:domains[2].id,a:AtlasPoint(x:(bridges[0].0.x-480)*1.3,y:(bridges[0].0.y-300)*1.3),b:AtlasPoint(x:(bridges[0].1.x-480)*1.3,y:(bridges[0].1.y-300)*1.3)),DomainLink(from:domains[0].id,to:domains[1].id,a:AtlasPoint(x:(bridges[1].0.x-480)*1.3,y:(bridges[1].0.y-300)*1.3),b:AtlasPoint(x:(bridges[1].1.x-480)*1.3,y:(bridges[1].1.y-300)*1.3))]
-        var world=Self(domains:domains,links:links,milestones:[],achievements:[],activeDomainID:domains[0].id,journeyVersion:1)
+        var world=Self(domains:domains,links:links,milestones:[],achievements:[],activeDomainID:domains[0].id,journeyVersion:1,layoutVersion:2,journeyAnchor:Self.legacyOrigin)
         // Import existing user progress; demo achievements are never mixed into the live store.
         for (i,goal) in goals.enumerated() {
             let d=domains[i%domains.count]
@@ -138,9 +168,9 @@ struct AchievementAtlas:Codable,Equatable {
         }
         var index=1,center=AtlasPoint(x:0,y:0)
         while true {
-            let radius=210+Double(index)*18,angle=Double(index)*2.399963229728653+Double(domains.count)*0.7
+            let radius=150+Double(index)*12,angle=Double(index)*2.399963229728653+Double(domains.count)*0.7
             center=AtlasPoint(x:cos(angle)*radius,y:sin(angle)*radius*0.78)
-            if scenery.allSatisfy({center.distance(to:$0.0)>max(rx,ry)*1.35+$0.1+64}),domains.allSatisfy({$0.center.distance(to:center)>max(rx,ry)*1.35+max($0.radiusX,$0.radiusY)*1.35+64}) {break}
+            if center.distance(to:journeyOrigin)>max(rx,ry)*1.12+60,scenery.allSatisfy({center.distance(to:$0.0)>max(rx,ry)*1.12+$0.1+28}),domains.allSatisfy({$0.center.distance(to:center)>max(rx,ry)*1.12+max($0.radiusX,$0.radiusY)*1.12+28}) {break}
             index+=1
         }
         let domain=AtlasDomainGeometry.archipelago(id:id,name:name.isEmpty ? "新领域 \(domains.count+1)":name,accent:accent,center:center,seed:seed)

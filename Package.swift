@@ -10,7 +10,7 @@ let package = Package(
         .executable(name: "OneThingPreview", targets: ["OneThingPreview"])
     ],
     targets: [
-        .target(name: "OneThingCore", resources: [.process("Resources")]),
+        .target(name: "OneThingCore", resources: [.process("Resources"), .copy("LittleCityAtlas")]),
         .executableTarget(name: "OneThing", dependencies: ["OneThingCore"]),
         .executableTarget(name: "OneThingPreview", dependencies: ["OneThingCore"]),
         .testTarget(name: "OneThingCoreTests", dependencies: ["OneThingCore"])

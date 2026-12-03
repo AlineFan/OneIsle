@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Only the coastline is cached. No distance-field contours are generated or drawn.
+/// Coastlines and near-shore wave isolines are cached; wave rings come from a Euclidean distance field.
 enum AtlasWorldWater {
     private static var cachedLand:[[[AtlasPoint]]]=[]
     private static var cachedPath=Path()
@@ -20,14 +20,49 @@ enum AtlasWorldWater {
         p.closeSubpath();return p
     }
     static func draw(context:inout GraphicsContext,land:Path,bounds:CGRect,palette:AtlasPalette){
-        let deep=Theme.color(hex:palette.night ? 0x112233:0x558EAE),mid=Theme.color(hex:palette.night ? 0x1B3246:0x67A2BE)
-        context.fill(Path(bounds),with:.linearGradient(Gradient(colors:[mid,deep]),startPoint:CGPoint(x:bounds.minX,y:bounds.minY),endPoint:CGPoint(x:bounds.maxX,y:bounds.maxY)))
+        context.fill(Path(bounds),with:.linearGradient(Gradient(colors:[palette.water,palette.waterDeep]),startPoint:CGPoint(x:bounds.midX,y:bounds.minY),endPoint:CGPoint(x:bounds.midX,y:bounds.maxY)))
         var sea=context;sea.clip(to:land,options:.inverse)
         sea.drawLayer {wash in
-            wash.addFilter(.blur(radius:16))
-            for (width,color,opacity):(Double,UInt32,Double) in [(170,0x7EBBC8,0.35),(85,0x7EBBC8,0.48),(32,0x96CDD0,0.8)] {
-                wash.stroke(land,with:.color(Theme.color(hex:palette.night ? 0x365A70:color).opacity(opacity)),style:StrokeStyle(lineWidth:width,lineCap:.round,lineJoin:.round))
+            wash.addFilter(.blur(radius:10))
+            for (width,color,opacity):(Double,Color,Double) in [(64,palette.waterLight,0.4),(26,Theme.color(hex:palette.night ? 0x40607A:0xC3CAB0),0.5),(10,Theme.color(hex:palette.night ? 0x4E6E84:0xD6DAC0),0.6)] {
+                wash.stroke(land,with:.color(color.opacity(opacity)),style:StrokeStyle(lineWidth:width,lineCap:.round,lineJoin:.round))
             }
         }
+        // A narrow dark waterline presses the ink edge of every coast into the sea,
+        // with a heavier brown-black shadow shifted south-east of each shore.
+        sea.drawLayer {shadow in
+            shadow.addFilter(.blur(radius:2.4))
+            shadow.translateBy(x:1.3,y:1.5)
+            shadow.stroke(land,with:.color(Theme.color(hex:palette.night ? 0x0C1C26:0x26221A).opacity(0.42)),style:StrokeStyle(lineWidth:4.2,lineCap:.round,lineJoin:.round))
+        }
+        sea.drawLayer {edge in
+            edge.addFilter(.blur(radius:1.2))
+            edge.stroke(land,with:.color(palette.shoreDark.opacity(0.55)),style:StrokeStyle(lineWidth:3.2,lineCap:.round,lineJoin:.round))
+        }
+    }
+    /// Pen wave rings hug each shore, densest near the coast and fading outward.
+    static let sceneryWavePaths:[Path]=AtlasGeography.shared.sceneryContours.map(segmentsToPath)
+    private static var domainWaveKey:[[[AtlasPoint]]]=[]
+    private static var cachedDomainWaves:[Path]=[]
+    static func domainWavePaths(domains:[MapDomain])->[Path] {
+        let key=domains.map(\.landPolygons)
+        if key==domainWaveKey {return cachedDomainWaves}
+        let polygons=domains.flatMap{$0.landPolygons.map{$0.map(\.cgPoint)}}
+        var frame=CGRect.null
+        for polygon in polygons {for p in polygon {frame=frame.union(CGRect(x:p.x,y:p.y,width:0,height:0))}}
+        let pad=70.0,origin=CGPoint(x:frame.minX-pad,y:frame.minY-pad)
+        let cell=max(2.0,max(frame.width+pad*2,frame.height+pad*2)/1000)
+        let columns=Int((frame.width+pad*2)/cell)+1,rows=Int((frame.height+pad*2)/cell)+1
+        let mask=AtlasGeography.rasterize(polygons,origin:origin,cell:cell,columns:columns,rows:rows)
+        let field=AtlasGeography.distanceField(mask:mask,columns:columns,rows:rows,cell:cell,ripple:true)
+        cachedDomainWaves=AtlasGeography.isolines(field:field,origin:origin,cell:cell,columns:columns,rows:rows,maxLevel:52).map(segmentsToPath)
+        domainWaveKey=key
+        return cachedDomainWaves
+    }
+    static func waveAlpha(_ ring:Int)->Double {max(0.16,0.5-Double(ring)*0.02)}
+    private static func segmentsToPath(_ segments:[CGPoint])->Path {
+        var p=Path()
+        for i in stride(from:0,to:segments.count-1,by:2) {p.move(to:segments[i]);p.addLine(to:segments[i+1])}
+        return p
     }
 }

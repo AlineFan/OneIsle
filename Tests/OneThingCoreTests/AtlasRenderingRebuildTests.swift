@@ -23,7 +23,8 @@ final class AtlasRenderingRebuildTests:XCTestCase {
         let day=try render(false),night=try render(true)
         let shore=try XCTUnwrap(day.colorAt(x:195,y:150)?.usingColorSpace(.deviceRGB)),deep=try XCTUnwrap(day.colorAt(x:295,y:150)?.usingColorSpace(.deviceRGB)),dark=try XCTUnwrap(night.colorAt(x:295,y:150)?.usingColorSpace(.deviceRGB))
         XCTAssertGreaterThan(shore.greenComponent,deep.greenComponent)
-        XCTAssertGreaterThan(deep.blueComponent,deep.redComponent)
+        // Gray-green atlas sea: the deep water stays in the green family, not blue.
+        XCTAssertGreaterThan(deep.greenComponent,deep.redComponent)
         XCTAssertLessThan(dark.blueComponent,deep.blueComponent)
     }
     @MainActor func testFestivalAutomaticOverrideAndPersistence() throws {
@@ -51,6 +52,6 @@ final class AtlasRenderingRebuildTests:XCTestCase {
     }
     func testBeaconRotatesAndRoofPaletteMatchesSpecification() {
         XCTAssertNotEqual(AtlasFestiveLayer.beam(at:.zero,time:0),AtlasFestiveLayer.beam(at:.zero,time:10))
-        XCTAssertEqual(AchievementAtlas.roofs,[0x477CA3,0xD9A03C,0xD66335,0x67B858,0x8E9599])
+        XCTAssertEqual(AchievementAtlas.roofs,[0x47788D,0xC79940,0xC5522F,0x7EAA61,0x8E9599])
     }
 }

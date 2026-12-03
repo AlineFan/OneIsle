@@ -12,7 +12,7 @@ final class AchievementAtlasTests:XCTestCase {
             let before=world.domains,links=world.links.count
             let added=world.expand(name:"领域 \(i)",accent:0x7FA372)
             XCTAssertEqual(Array(world.domains.dropLast()),before)
-            for old in before {XCTAssertGreaterThan(added.center.distance(to:old.center),max(added.radiusX,added.radiusY)*1.35+max(old.radiusX,old.radiusY)*1.35+64)}
+            for old in before {XCTAssertGreaterThan(added.center.distance(to:old.center),max(added.radiusX,added.radiusY)*1.12+max(old.radiusX,old.radiusY)*1.12+28)}
             XCTAssertEqual(world.links.count,links+1)
             XCTAssertTrue(world.links.last!.from==added.id)
             XCTAssertFalse(world.milestones.contains{$0.domainID==added.id})

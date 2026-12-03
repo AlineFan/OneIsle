@@ -1,6 +1,8 @@
 #!/bin/zsh
 set -eu
 cd "$(dirname "$0")/.."
+npm --prefix AtlasWebEngine run build
+cp AtlasWebEngine/dist/atlas/index.html Sources/OneThingCore/LittleCityAtlas/index.html
 swift build --product OneThing
 app_binary_directory="$(swift build --show-bin-path)"
 app_bundle="$PWD/.build/OneThing.app"
@@ -8,6 +10,9 @@ mkdir -p "$app_bundle/Contents/MacOS"
 install -m 755 "$app_binary_directory/OneThing" "$app_bundle/Contents/MacOS/OneThing"
 mkdir -p "$app_bundle/Contents/Resources"
 cp Sources/OneThingCore/Resources/* "$app_bundle/Contents/Resources/"
+ditto Sources/OneThingCore/LittleCityAtlas "$app_bundle/Contents/Resources/LittleCityAtlas"
+# SwiftPM resource bundle: Bundle.module must resolve inside the .app (it fatalErrors otherwise).
+ditto "$app_binary_directory/OneThing_OneThingCore.bundle" "$app_bundle/Contents/Resources/OneThing_OneThingCore.bundle"
 cat > "$app_bundle/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -16,8 +21,8 @@ cat > "$app_bundle/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>local.onething.app</string>
 <key>CFBundleName</key><string>One Thing</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.4.15</string>
-<key>CFBundleVersion</key><string>32</string>
+<key>CFBundleShortVersionString</key><string>0.5.1</string>
+<key>CFBundleVersion</key><string>38</string>
 <key>LSUIElement</key><true/>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>

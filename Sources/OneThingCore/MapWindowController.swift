@@ -21,13 +21,8 @@ final class MapWindowController:NSObject,NSWindowDelegate {
 
 struct MapView:View {
     @Bindable var store:FocusStore
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var expansionInk:Path?
-    @State private var expansionOpacity=0.0
-    @State private var expansionID=UUID()
     var onClose:()->Void = {}
     @State private var camera=AtlasCamera(center:AtlasPoint(x:15,y:30),zoom:1.05)
-    @State private var dragStart:AtlasCamera?
     @State private var selected:AtlasEntity?
     @State private var hovered:AtlasEntity?
     @State private var pointer:CGPoint?
@@ -44,10 +39,6 @@ struct MapView:View {
     @State private var placingMilestone=false
     @State private var deletingDomain:UUID?
     @State private var confirmDelete=false
-    @State private var deletingGoal:UUID?
-    @State private var confirmDeleteGoal=false
-    @State private var deletingAchievement:UUID?
-    @State private var confirmDeleteAchievement=false
     @State private var renamingDomain:UUID?
     @State private var domainName=""
     @State private var showRename=false
@@ -56,44 +47,13 @@ struct MapView:View {
     enum Form {case achievement,milestone,checkpoint}
     @State private var checkpointID:UUID?
     @State private var placingCheckpoint=false
-    @State private var deletingCheckpoint:UUID?
-    @State private var confirmDeleteCheckpoint=false
     private var colors:AtlasUIColors {AtlasUIColors(night:store.atlas.theme == .night)}
     private var editingPlaced:Bool {store.achievementAtlas.achievements.contains{$0.id==achievementID && $0.isPlaced}}
     private var pending:[MapAchievement] {store.achievementAtlas.pendingAchievements}
-    private var ghost:MapAchievement? {
-        guard placing,!placingMilestone,!placingCheckpoint,let id=achievementID,let pointer,
-              var a=store.achievementAtlas.achievements.first(where:{$0.id==id && !$0.isPlaced}) else{return nil}
-        a.position=camera.world(pointer,size:viewportSize);a.kind=artwork;a.roofColor=roof;a.rotation=rotation
-        return a
-    }
-    private var ghostValid:Bool {ghost.map{store.achievementAtlas.achievementPlacementIssue(at:$0.position,kind:$0.kind,excluding:$0.id)==nil} ?? false}
     var body:some View {
         GeometryReader {geometry in
             ZStack(alignment:.topLeading){
-                AchievementAtlasCanvas(world:store.achievementAtlas,camera:camera,theme:store.atlas.theme,state:store.appState,selected:selected,hovered:hovered,achievementPreview:ghost,achievementPreviewValid:ghostValid)
-                AtlasPointerSurface(onTap:tap,onDrag:{delta,ended in
-                    pointer=nil;hovered=nil
-                    if dragStart==nil {dragStart=camera}
-                    if let start=dragStart {camera.center=AtlasPoint(x:start.center.x-delta.width/start.zoom,y:start.center.y-delta.height/start.zoom)}
-                    if ended {dragStart=nil}
-                },onZoom:{factor,point in camera.zoom(by:factor,anchor:point,size:viewportSize)},onHover:{point in
-                    pointer=point
-                    hovered=placing ? nil:point.flatMap{store.achievementAtlas.hit(camera.world($0,size:viewportSize),zoom:camera.zoom)}
-                    if placing {NSCursor.crosshair.set()} else if hovered != nil {NSCursor.pointingHand.set()} else {NSCursor.openHand.set()}
-                })
-                if let expansionInk {
-                    Canvas {context,size in
-                        context.translateBy(x:size.width/2,y:size.height/2);context.scaleBy(x:camera.zoom,y:camera.zoom);context.translateBy(x:-camera.center.x,y:-camera.center.y)
-                        context.fill(expansionInk,with:.color(colors.sage.opacity(0.3)))
-                    }.opacity(expansionOpacity).allowsHitTesting(false)
-                    .task(id:expansionID){
-                        expansionOpacity=1
-                        try? await Task.sleep(for:.milliseconds(40))
-                        guard !Task.isCancelled else{return}
-                        withAnimation(.easeOut(duration:1.2)){expansionOpacity=0}
-                    }
-                }
+                LittleCityAtlasWebView(world:store.achievementAtlas,history:store.history,theme:store.atlas.theme,camera:camera,placing:placing,onEvent:handleWebEvent)
                 HStack{leftToolbar;Spacer(minLength:8);rightToolbar}.padding(12)
                 if placing {placementBanner.frame(maxWidth:.infinity).padding(.top,53)}
                 VStack{Spacer();domainDock.padding(.bottom,12)}.frame(maxWidth:.infinity)
@@ -104,15 +64,11 @@ struct MapView:View {
                         .frame(width:230).position(x:min(max(127,pointer.x+126),geometry.size.width-127),y:min(max(100,pointer.y-58),geometry.size.height-110)).allowsHitTesting(false)
                 }
                 if let toast {VStack{Spacer();Text(toast).font(.system(size:11)).padding(9).background(colors.shell,in:Capsule()).onTapGesture{self.toast=nil}.padding(.bottom,57)}.frame(maxWidth:.infinity)}
-            }.clipped().onAppear{viewportSize=geometry.size;camera=AtlasCamera(center:.mix(store.achievementAtlas.journeyOrigin,store.achievementAtlas.activeDomain.center,0.5),zoom:0.85)}.onChange(of:geometry.size){_,size in viewportSize=size}
+            }.clipped().onAppear{viewportSize=geometry.size;camera=domainCamera(store.achievementAtlas.activeDomain)}.onChange(of:geometry.size){_,size in viewportSize=size}
         }.foregroundStyle(colors.text).environment(\.colorScheme,store.atlas.theme == .night ? .dark:.light)
             .onChange(of:store.isAtlasPresented){_,open in if !open {placing=false;form=nil;selected=nil;hovered=nil}}
             .background(Button("关闭地图",action:cancel).keyboardShortcut(.cancelAction).hidden())
             .background(Button("旋转"){if placing && !placingMilestone {rotation=(rotation+1)%4}}.keyboardShortcut("r",modifiers:[]).hidden())
-            .alert("确认删除？",isPresented:$confirmDeleteCheckpoint){
-                Button("取消",role:.cancel){}
-                Button("删除",role:.destructive){perform{try store.updateAchievementAtlas{$0.checkpoints.removeAll{$0.id==deletingCheckpoint}};resetSelection()}}
-            } message:{Text(store.achievementAtlas.checkpoints.first{$0.id==deletingCheckpoint}?.title ?? "里程碑")}
             .alert("重命名领域",isPresented:$showRename){
                 TextField("领域名称",text:$domainName)
                 Button("取消",role:.cancel){}
@@ -122,19 +78,6 @@ struct MapView:View {
                 Button("取消",role:.cancel){}
                 Button("删除",role:.destructive){deleteDomain()}
             } message:{Text(deletionMessage)}
-            .alert("确认删除？",isPresented:$confirmDeleteGoal){
-                Button("取消",role:.cancel){}
-                Button("删除",role:.destructive){
-                    guard let id=deletingGoal else{return}
-                    perform{try store.deleteAtlasGoal(id);selected=nil;hovered=nil;deletingGoal=nil}
-                }
-            } message:{
-                Text(store.achievementAtlas.milestones.first{$0.id==deletingGoal}?.title ?? "此目标")
-            }
-            .alert("确认删除？",isPresented:$confirmDeleteAchievement){
-                Button("取消",role:.cancel){}
-                Button("删除",role:.destructive){deleteAchievement()}
-            } message:{Text(achievementDeletionMessage)}
     }
     private var leftToolbar:some View {
         HStack(spacing:5){
@@ -160,9 +103,6 @@ struct MapView:View {
             AtlasIconButton("新目标",symbol:"flag",showsPlus:true){resetSelection();form = .milestone;editingMilestoneID=nil;milestoneTitle="";milestoneSteps=15}
             AtlasIconButton("扩展当前领域",symbol:"arrow.up.left.and.arrow.down.right",action:expandDomain)
             Menu {
-                Toggle("节日装饰",isOn:Binding(get:{store.achievementAtlas.festiveEnabled},set:{value in perform{try store.updateAchievementAtlas{$0.festiveOverride=value}}}))
-                Button("随里程碑自动开启"){perform{try store.updateAchievementAtlas{$0.festiveOverride=nil}}}
-                Divider()
                 Button("新建领域"){resetSelection();perform{try store.updateAchievementAtlas{w in _=w.expand(name:"",accent:AchievementAtlas.pigments[w.domains.count%AchievementAtlas.pigments.count])};camera=domainCamera(store.achievementAtlas.activeDomain)}}
             } label:{Image(systemName:"gearshape").frame(width:28,height:28)}.menuStyle(.borderlessButton).fixedSize().help("地图设置").accessibilityLabel("地图设置")
             Divider().frame(height:18)
@@ -244,12 +184,12 @@ struct MapView:View {
                             guard let m=store.achievementAtlas.milestones.first(where:{$0.id==selected.id}) else{return}
                             editingMilestoneID=m.id;milestoneTitle=m.title;milestoneSteps=m.targetSteps;form = .milestone
                         }
-                        AtlasIconButton("删除目标",symbol:"trash",destructive:true){deletingGoal=selected.id;confirmDeleteGoal=true}
+                        AtlasIconButton("删除目标",symbol:"trash",destructive:true){perform{try store.deleteAtlasGoal(selected.id);self.selected=nil;self.hovered=nil}}
                     }
                     if selected.kind == .checkpoint,let m=store.achievementAtlas.checkpoints.first(where:{$0.id==selected.id}) {
                         AtlasIconButton(m.completed ? "撤销完成":"完成",symbol:m.completed ? "arrow.uturn.backward":"checkmark",primary:!m.completed){perform{try store.updateAchievementAtlas{w in if let i=w.checkpoints.firstIndex(where:{$0.id==m.id}) {w.checkpoints[i].completed.toggle()}}}}
                         AtlasIconButton("编辑",symbol:"pencil"){checkpointID=m.id;milestoneTitle=m.title;form = .checkpoint}
-                        AtlasIconButton("删除",symbol:"trash",destructive:true){deletingCheckpoint=m.id;confirmDeleteCheckpoint=true}
+                        AtlasIconButton("删除",symbol:"trash",destructive:true){perform{try store.updateAchievementAtlas{$0.checkpoints.removeAll{$0.id==m.id}};resetSelection()}}
                     }
                     if selected.kind == .city {AtlasIconButton("删除物件",symbol:"trash",destructive:true){perform{try store.updateAchievementAtlas{$0.cityPieces.removeAll{$0.id==selected.id}};self.selected=nil}}}
                 }
@@ -271,8 +211,18 @@ struct MapView:View {
         if achievementID==nil {var id:UUID?;try store.updateAchievementAtlas{id=try $0.recordAchievement(description)};achievementID=id}
         form=nil;placing=true;placingMilestone=false;pointer=nil
     }}
-    private func tap(_ screen:CGPoint){
-        let point=camera.world(screen,size:viewportSize)
+    private func handleWebEvent(_ event:AtlasBridgeEvent){
+        switch event.event {
+        case "hover":hovered=event.entity;if let p=event.screen,p.count==2,p.allSatisfy(\.isFinite) {pointer=CGPoint(x:p[0],y:p[1])} else {pointer=nil}
+        case "select":if let entity=event.entity,store.achievementAtlas.description(for:entity) != nil {selected=entity;hovered=nil}
+        case "mapClick":if let point=event.atlasPoint {place(at:point)} else {toast="请在陆地上选择位置。"}
+        case "domainClick":if let id=event.domainId.flatMap(UUID.init(uuidString:)),store.achievementAtlas.domains.contains(where:{$0.id==id}) {perform{try store.updateAchievementAtlas{$0.activeDomainID=id}};selected=nil}
+        case "cameraEnd":if let point=event.atlasPoint,let zoom=event.zoom,zoom.isFinite,zoom>0 {camera=AtlasCamera(center:point,zoom:zoom)}
+        case "error":toast=event.message
+        default:break
+        }
+    }
+    private func place(at point:AtlasPoint){
         if placing {
             perform {
                 if placingCheckpoint {
@@ -297,14 +247,10 @@ struct MapView:View {
     private func expandDomain(_ id:UUID){
         resetSelection()
         perform {
-            guard let old=store.achievementAtlas.domains.first(where:{$0.id==id}) else{return}
             try store.updateAchievementAtlas{try $0.expandDomain(id);$0.activeDomainID=id}
             let domain=store.achievementAtlas.activeDomain
             camera=domainCamera(domain)
-            if !reduceMotion {
-                expansionInk=Path(AtlasDomainGeometry.landPath(domain.landPolygons).subtracting(AtlasDomainGeometry.landPath(old.landPolygons)))
-                expansionID=UUID()
-            }
+
         }
     }
     private func domainCamera(_ domain:MapDomain)->AtlasCamera {
@@ -323,15 +269,10 @@ struct MapView:View {
         guard let id=renamingDomain else{return}
         perform{try store.updateAchievementAtlas{try $0.renameDomain(id,to:domainName)}}
     }
-    private func requestDeleteAchievement(_ id:UUID){deletingAchievement=id;confirmDeleteAchievement=true}
-    private var achievementDeletionMessage:String {
-        store.achievementAtlas.achievements.first{$0.id==deletingAchievement}?.title ?? "此成绩"
-    }
-    private func deleteAchievement(){
-        guard let id=deletingAchievement else{return}
+    private func requestDeleteAchievement(_ id:UUID){
         perform{
             try store.updateAchievementAtlas{try $0.deleteAchievement(id)}
-            resetSelection();achievementID=nil;deletingAchievement=nil
+            resetSelection();achievementID=nil
         }
     }
     private func requestDelete(_ id:UUID){guard store.achievementAtlas.domains.count>1 else{toast=AtlasActionError.lastDomain.localizedDescription;return};deletingDomain=id;confirmDelete=true}

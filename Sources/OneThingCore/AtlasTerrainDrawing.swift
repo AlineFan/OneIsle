@@ -31,8 +31,9 @@ enum AtlasTerrainDrawing {
         let trees=[CGPoint(x:203,y:83),CGPoint(x:242,y:203),CGPoint(x:519,y:178),CGPoint(x:800,y:30),CGPoint(x:751,y:147),CGPoint(x:170,y:338),CGPoint(x:879,y:552),CGPoint(x:595,y:560)]
         for (i,p) in trees.enumerated() where ReferenceTreeArt.fits(at:p,in:land) {ReferenceTreeArt.draw(at:p,pine:i%3 != 0,night:palette.night,context:&scenery)}
         if drawBuildings {
+            let villageMeshes=["cottage","townhouse","longhouse","cottage"]
             for (i,p) in [CGPoint(x:270,y:273),CGPoint(x:589,y:310),CGPoint(x:755,y:156),CGPoint(x:602,y:485)].enumerated(){
-                for j in 0..<4 {var c=scenery;c.translateBy(x:p.x+Double(j%2)*33,y:p.y+Double(j/2)*30);AtlasBuildingArt.cottage(roof:AchievementAtlas.roofs[(i+j)%5],context:&c,palette:palette)}
+                for j in 0..<4 {var c=scenery;c.translateBy(x:p.x+Double(j%2)*33,y:p.y+Double(j/2)*30);LittleCityArt.draw(villageMeshes[(i+j)%4],at:.zero,rotation:(i+j)%4,roof:AchievementAtlas.roofs[(i+j)%5],night:palette.night,unit:13,context:&c)}
             }
         }
     }

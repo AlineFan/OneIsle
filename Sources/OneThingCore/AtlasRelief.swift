@@ -1,62 +1,51 @@
 import SwiftUI
 
-/// Open ridge lines and curved strokes follow one slope field; there are no mountain silhouettes.
+/// Hills are small clusters of short nested pen arcs; there are no mountain silhouettes.
 enum AtlasRelief {
     static func ridge(at origin:CGPoint,width:Double,height:Double,seed:UInt64,highland:Bool=false,context:inout GraphicsContext,palette:AtlasPalette){
         var c=context;c.translateBy(x:origin.x,y:origin.y)
-        let phase=Double(seed%73)/13
-        func ridge(_ t:Double)->CGPoint {
-            CGPoint(x:(t-0.5)*width,y:-height*pow(max(0,sin(t*Double.pi)),1.1)*(0.78+0.18*sin(t*13+phase)+0.12*cos(t*25+phase)))
-        }
-        if highland {
-            c.drawLayer {wash in
-                wash.addFilter(.blur(radius:9))
-                let rect=CGRect(x:-width*0.56,y:-height*1.12,width:width*1.12,height:height*1.8)
-                wash.fill(Path(ellipseIn:rect),with:.linearGradient(Gradient(colors:[Theme.color(hex:palette.night ? 0x6B6656:0xDFCBA9),Theme.color(hex:palette.night ? 0x47473F:0xC7AD87).opacity(0.65),.clear]),startPoint:CGPoint(x:0,y:-height),endPoint:CGPoint(x:10,y:height*0.7)))
+        var rng=SeededRNG(seed:seed)
+        let rings=highland ? 6:4
+        for ring in 0..<rings {
+            let t=(Double(ring)+1)/(Double(rings)+0.5)
+            let rx=width*0.5*t*(0.92+rng.unit()*0.16),ry=height*t*(0.9+rng.unit()*0.2)
+            let segments=max(3,Int(rx*2.2/9))
+            for s in 0..<segments {
+                guard rng.unit()>0.22 else{continue}
+                let a0=Double.pi*(1.06+0.88*Double(s)/Double(segments))
+                let a1=a0+Double.pi*0.88/Double(segments)*0.7
+                let jx=(rng.unit()-0.5)*2.2,jy=(rng.unit()-0.5)*1.6
+                var arc=Path()
+                arc.move(to:CGPoint(x:cos(a0)*rx+jx,y:sin(a0)*ry+jy))
+                let mid=(a0+a1)/2
+                arc.addQuadCurve(to:CGPoint(x:cos(a1)*rx+jx,y:sin(a1)*ry+jy),control:CGPoint(x:cos(mid)*rx*1.08+jx,y:sin(mid)*ry*1.08+jy))
+                c.stroke(arc,with:.color(palette.ink.opacity(0.55-0.1*abs(t-0.4))),style:StrokeStyle(lineWidth:0.6,lineCap:.round))
             }
-        }
-        let count=max(24,Int(width/2.5))
-        for i in 1..<count {
-            let t=(Double(i)+0.25*sin(Double(i)*2.8))/Double(count),p=ridge(t),envelope=pow(sin(t*Double.pi),0.7)
-            let depth=height*(0.55+0.2*sin(t*7+phase)+0.07*sin(Double(i)*4.7))*envelope
-            let drift=depth*0.72
-            var hatch=Path();hatch.move(to:p)
-            hatch.addCurve(to:CGPoint(x:p.x+drift,y:p.y+depth),control1:CGPoint(x:p.x+drift*0.2,y:p.y+depth*0.36),control2:CGPoint(x:p.x+drift*0.75,y:p.y+depth*0.72))
-            c.stroke(hatch,with:.color(palette.ink.opacity(0.7*envelope)),style:StrokeStyle(lineWidth:0.55,lineCap:.round))
-            if t>0.18 && t<0.82 && i%5 != 1 {
-                for layer in 0..<(highland ? 2:1) {
-                    let start=0.25+Double(layer)*0.25+0.08*sin(Double(i)*1.7)
-                    let length=min(14,depth*0.44)*(0.8+0.2*cos(Double(i)))
-                    let x=p.x+drift*start,y=p.y+depth*start
-                    var cross=Path();cross.move(to:CGPoint(x:x-length*0.55,y:y+length*0.6))
-                    cross.addQuadCurve(to:CGPoint(x:x+length*0.6,y:y-length*0.65),control:CGPoint(x:x+1,y:y+1))
-                    c.stroke(cross,with:.color(palette.ink.opacity(0.48*envelope)),lineWidth:0.5)
-                }
-            }
-        }
-        for i in 0..<30 where i%7 != 4 {
-            let t=Double(i)/30,a=ridge(t),b=ridge(t+1/30),m=ridge(t+1/60)
-            var line=Path();line.move(to:a);line.addQuadCurve(to:b,control:m)
-            c.stroke(line,with:.color(palette.ink.opacity(0.8*sin((t+0.02)*Double.pi))),style:StrokeStyle(lineWidth:0.9,lineCap:.round))
         }
     }
     static func road(_ path:Path,context:inout GraphicsContext,palette:AtlasPalette,width:Double=4.5){
         context.drawLayer {soft in
             soft.addFilter(.blur(radius:2.1))
-            soft.stroke(path,with:.color(palette.road.opacity(0.32)),style:StrokeStyle(lineWidth:width+5,lineCap:.round,lineJoin:.round))
+            soft.stroke(path,with:.color(palette.road.opacity(0.22)),style:StrokeStyle(lineWidth:width+5,lineCap:.round,lineJoin:.round))
         }
         for i in 0..<24 {
             let t=Double(i)/24,w=width*(0.9+0.16*sin(t*19)+0.08*cos(t*37))
-            context.stroke(path.trimmedPath(from:t,to:min(1,t+1/24+0.003)),with:.color(palette.road.opacity(0.65)),style:StrokeStyle(lineWidth:w,lineCap:.round,lineJoin:.round))
+            context.stroke(path.trimmedPath(from:t,to:min(1,t+1/24+0.003)),with:.color(palette.road.opacity(0.6)),style:StrokeStyle(lineWidth:w,lineCap:.round,lineJoin:.round))
         }
-        context.stroke(path,with:.color(Theme.color(hex:palette.night ? 0x857B62:0xECE0C0).opacity(0.38)),style:StrokeStyle(lineWidth:width*0.42,lineCap:.round,lineJoin:.round))
+        context.stroke(path,with:.color(Theme.color(hex:palette.night ? 0x857B62:0xEAE0BE).opacity(0.3)),style:StrokeStyle(lineWidth:width*0.42,lineCap:.round,lineJoin:.round))
     }
     static func landscape(polygons:[[CGPoint]],seed:UInt64,desert:Bool,context:inout GraphicsContext,palette:AtlasPalette){
         var path=Path();polygons.forEach{path.addPath(AtlasWorldWater.coast($0))}
         guard !path.isEmpty else{return}
         let bounds=path.boundingRect
-        let colors:[Color]=desert ? [Theme.color(hex:palette.night ? 0x65533E:0xDCC7A4),Theme.color(hex:palette.night ? 0x534637:0xCBB18B)]:[Theme.color(hex:palette.night ? 0x3A4F3D:0xCBD986),palette.grass,Theme.color(hex:palette.night ? 0x263E35:0xA6B863)]
+        let colors:[Color]=desert ? [Theme.color(hex:palette.night ? 0x65533E:0xD0C488),Theme.color(hex:palette.night ? 0x534637:0xC8C181)]:[palette.grassLight,palette.grass,palette.grassShade]
         context.fill(path,with:.linearGradient(Gradient(colors:colors),startPoint:CGPoint(x:bounds.minX,y:bounds.minY),endPoint:CGPoint(x:bounds.maxX,y:bounds.maxY)))
+        // Watercolor deposit: the land darkens slightly right at its ink edge.
+        context.drawLayer {deposit in
+            deposit.clip(to:path)
+            deposit.addFilter(.blur(radius:2.2))
+            deposit.stroke(path,with:.color(palette.shoreDark.opacity(0.3)),style:StrokeStyle(lineWidth:5,lineCap:.round,lineJoin:.round))
+        }
         var land=context;land.clip(to:path)
         var rng=SeededRNG(seed:seed)
         for i in 0..<18 {
@@ -68,9 +57,9 @@ enum AtlasRelief {
         for (index,polygon) in polygons.enumerated() {
             let b=AtlasWorldWater.coast(polygon).boundingRect
             guard b.width>70,b.height>60 else{continue}
-            let count=max(2,min(20,Int(b.width*b.height/14000)))
+            let count=max(2,min(14,Int(b.width*b.height/22000)))
             for i in 0..<count {
-                let high=i%4==0,w=min(b.width*0.6,high ? 150:70)+rng.unit()*35,h=high ? 45+rng.unit()*18:18+rng.unit()*15
+                let high=i%4==0,w=(high ? 92:42)+rng.unit()*(high ? 30:24),h=high ? 30+rng.unit()*12:13+rng.unit()*9
                 let x=b.minX+b.width*(0.15+rng.unit()*0.7),y=b.minY+b.height*(i%2==0 ? 0.25:0.78)+rng.unit()*15
                 let p=CGPoint(x:x,y:y)
                 if path.contains(p) {ridges.append((p,w,h,high));exclusions.addEllipse(in:CGRect(x:x-w*0.6,y:y-h*1.2,width:w*1.2,height:h*2))}
@@ -84,10 +73,10 @@ enum AtlasRelief {
             self.road(branch,context:&roads,palette:palette,width:3.8)
         }
         for (i,r) in ridges.enumerated() {ridge(at:r.0,width:r.1,height:r.2,seed:seed+UInt64(i),highland:r.3,context:&land,palette:palette)}
-        for _ in 0..<Int(min(900,bounds.width*bounds.height/900)) {
+        for _ in 0..<Int(min(1600,bounds.width*bounds.height/550)) {
             let x=bounds.minX+rng.unit()*bounds.width,y=bounds.minY+rng.unit()*bounds.height
-            var grass=Path();grass.move(to:CGPoint(x:x,y:y));grass.addLine(to:CGPoint(x:x-1.5,y:y-3));grass.move(to:CGPoint(x:x+2,y:y));grass.addLine(to:CGPoint(x:x+1,y:y-2))
-            land.stroke(grass,with:.color(palette.ink.opacity(0.22)),lineWidth:0.45)
+            var grass=Path();grass.move(to:CGPoint(x:x,y:y));grass.addQuadCurve(to:CGPoint(x:x-2.2,y:y-3.4),control:CGPoint(x:x-1.6,y:y-1.2));grass.move(to:CGPoint(x:x+2.4,y:y));grass.addQuadCurve(to:CGPoint(x:x+1.4,y:y-2.6),control:CGPoint(x:x+2.4,y:y-1.4))
+            land.stroke(grass,with:.color(palette.ink.opacity(0.3)),lineWidth:0.5)
         }
         if !desert {
             for i in 0..<max(2,Int(min(22,bounds.width*bounds.height/20000))) {
@@ -95,6 +84,6 @@ enum AtlasRelief {
                 if ReferenceTreeArt.fits(at:p,in:path) && !exclusions.contains(p) {ReferenceTreeArt.draw(at:p,pine:i%3 != 0,night:palette.night,context:&land)}
             }
         }
-        context.stroke(path,with:.color(palette.ink.opacity(0.65)),style:StrokeStyle(lineWidth:0.8,lineJoin:.round))
+        context.stroke(path,with:.color(palette.ink.opacity(0.85)),style:StrokeStyle(lineWidth:1.05,lineJoin:.round))
     }
 }

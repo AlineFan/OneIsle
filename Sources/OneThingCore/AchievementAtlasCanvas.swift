@@ -19,7 +19,18 @@ struct AchievementAtlasCanvas:View {
                 Canvas {context,size in
                     context.fill(Path(CGRect(origin:.zero,size:size)),with:.color(palette.water))
                     context.translateBy(x:size.width/2,y:size.height/2);context.scaleBy(x:camera.zoom,y:camera.zoom);context.translateBy(x:-camera.center.x,y:-camera.center.y)
-                    AtlasWorldWater.draw(context:&context,land:AtlasWorldWater.path(domains:world.domains),bounds:visible,palette:palette)
+                    let landPath=AtlasWorldWater.path(domains:world.domains)
+                    AtlasWorldWater.draw(context:&context,land:landPath,bounds:visible,palette:palette)
+                    do {
+                        var waves=context;waves.clip(to:landPath,options:.inverse)
+                        for (ring,wave) in AtlasWorldWater.domainWavePaths(domains:world.domains).enumerated() {
+                            waves.stroke(wave,with:.color(palette.waterLine.opacity(AtlasWorldWater.waveAlpha(ring))),lineWidth:0.55)
+                        }
+                        var scenery=waves;scenery.scaleBy(x:1.3,y:1.3);scenery.translateBy(x:-480,y:-300)
+                        for (ring,wave) in AtlasWorldWater.sceneryWavePaths.enumerated() {
+                            scenery.stroke(wave,with:.color(palette.waterLine.opacity(AtlasWorldWater.waveAlpha(ring))),lineWidth:0.45)
+                        }
+                    }
                     var original=context;original.scaleBy(x:1.3,y:1.3);original.translateBy(x:-480,y:-300)
                     AtlasTerrainDrawing.draw(context:&original,palette:palette,drawWater:false,drawBuildings:false,visibleShores:Set(AtlasGeography.shared.shores.indices.filter{$0>2}),drawBridges:false)
                     for link in world.links {
@@ -123,11 +134,11 @@ struct AchievementAtlasCanvas:View {
         switch kind {
         case .grass,.daisy,.poppy,.lavender,.birch,.blossom:AtlasPlantArt.draw(kind,at:.zero,seed:seed,context:&c,palette:palette)
         case .pineTree,.oakTree:RoughInkRenderer.tree(at:.zero,pine:kind == .pineTree,context:&c,palette:palette,seed:seed)
-        case .cottage:AtlasBuildingArt.cottage(roof:roof,context:&c,palette:palette)
+        case .cottage:LittleCityArt.draw("cottage",at:.zero,rotation:rotation ?? Int(seed%4),roof:roof,night:palette.night,unit:15,context:&c)
         case .watchtower:LittleCityArt.draw("tower",at:.zero,roof:roof,night:palette.night,unit:18,context:&c)
         case .academyHall:LittleCityArt.draw("hall",at:.zero,rotation:rotation ?? Int(seed%4),roof:roof,night:palette.night,unit:18,context:&c)
-        case .barn:AtlasBuildingArt.barn(context:&c,palette:palette)
-        case .lighthouse:AtlasBuildingArt.lighthouse(context:&c,palette:palette)
+        case .barn:LittleCityArt.draw("barn",at:.zero,rotation:rotation ?? Int(seed%4),night:palette.night,unit:17,context:&c)
+        case .lighthouse:LittleCityArt.draw("lighthouse",at:.zero,night:palette.night,unit:22,context:&c)
         }
     }
 }

@@ -65,7 +65,7 @@ struct IslandView: View {
         .font(Theme.bodyFont).foregroundStyle(colors.text)
         .environment(\.colorScheme, store.atlas.theme == .night ? .dark : .light)
         .onAppear {syncBinding()}
-        .onChange(of:store.achievementAtlas.activeDomainID){_,_ in syncBinding()}
+        .onChange(of:store.achievementAtlas.activeDomainID){_,_ in editingTask=nil;confirmingTaskID=nil;syncBinding()}
         .onChange(of:store.achievementAtlas.domains.map(\.id)){_,ids in if let id=newDomainID,!ids.contains(id) {syncBinding()}}
         .onChange(of: store.isExpanded) { _, isExpanded in
             if !isExpanded { confirmingTaskID = nil;editingTask=nil }
@@ -111,7 +111,7 @@ struct IslandView: View {
             if store.appState == .feedback {feedbackForm} else {miniMap}
             VStack(spacing:5){
                 HStack {
-                    Text(editingTask != nil ? "编辑待办":(showHistory ? "记录":"待办"));Text("\(showHistory ? store.history.count:store.tasks.count)").monospacedDigit().opacity(0.7)
+                    Text(editingTask != nil ? "编辑待办":(showHistory ? "记录":"待办"));Text("\(showHistory ? store.history.count:store.visibleTasks.count)").monospacedDigit().opacity(0.7)
                     Spacer()
                     microButton("clock",title:showHistory ? "待办":"历史记录"){showHistory.toggle();confirmingTaskID=nil;editingTask=nil}
                 }.font(.system(size:11,weight:.semibold)).foregroundStyle(colors.tertiary).padding(.horizontal,4).frame(height:20)
@@ -125,8 +125,8 @@ struct IslandView: View {
     }
     private var miniMap:some View {
         ZStack(alignment:.top){
-            AchievementAtlasCanvas(world:store.achievementAtlas,camera:AtlasCamera(center:store.achievementAtlas.activeDomain.center,zoom:0.48),theme:store.atlas.theme,state:store.appState)
-                .contentShape(Rectangle()).onTapGesture{store.showAtlas()}.accessibilityLabel("打开大地图")
+            LittleCityAtlasWebView(world:store.achievementAtlas,history:store.history,theme:store.atlas.theme,camera:AtlasCamera(center:store.achievementAtlas.activeDomain.center,zoom:0.48),mini:true,onEvent:{event in if event.event=="openMap" {store.showAtlas()}})
+                .accessibilityLabel("打开大地图")
             HStack(spacing:4){
                 Button(action:cycleDomain){
                     HStack(spacing:4){Circle().fill(Theme.color(hex:store.achievementAtlas.activeDomain.accent)).frame(width:5,height:5);Text(store.achievementAtlas.activeDomain.name).font(.custom("Songti SC",size:10.5)).lineLimit(1);Text(domainProgress).font(.system(size:9.5)).monospacedDigit().foregroundStyle(colors.secondary)}
@@ -158,8 +158,8 @@ struct IslandView: View {
     private var queueList:some View {
         ScrollView {
             VStack(spacing:0){
-                if store.tasks.isEmpty {Text("暂无待办").font(.system(size:11.5)).foregroundStyle(colors.tertiary).frame(maxWidth:.infinity).frame(height:40)}
-                ForEach(store.tasks){task in
+                if store.visibleTasks.isEmpty {Text("暂无待办").font(.system(size:11.5)).foregroundStyle(colors.tertiary).frame(maxWidth:.infinity).frame(height:40)}
+                ForEach(store.visibleTasks){task in
                     HStack(spacing:8){
                         Button{selectTask(task.id)} label:{HStack(spacing:8){Image(systemName:"circle").font(.system(size:11)).foregroundStyle(colors.tertiary);Text(task.title).font(.system(size:12)).lineLimit(1);Spacer(minLength:0)}.contentShape(Rectangle())}.buttonStyle(.plain)
                         if confirmingTaskID==task.id {
@@ -171,11 +171,11 @@ struct IslandView: View {
                             microButton("pencil",title:"编辑待办"){editingTask=task;confirmingTaskID=nil}
                         }
                     }.padding(.horizontal,10).frame(height:36).background(confirmingTaskID==task.id ? colors.red.opacity(0.07):.clear)
-                        .overlay(alignment:.bottom){if task.id != store.tasks.last?.id {Rectangle().fill(colors.border).frame(height:0.5).padding(.leading,30).padding(.trailing,10)}}
+                        .overlay(alignment:.bottom){if task.id != store.visibleTasks.last?.id {Rectangle().fill(colors.border).frame(height:0.5).padding(.leading,30).padding(.trailing,10)}}
                         .contextMenu{Button("编辑"){editingTask=task;confirmingTaskID=nil};Button("删除",role:.destructive){perform{try store.removeTask(id:task.id)}}}
                 }
             }
-        }.scrollIndicators(.hidden).frame(height:min(112,max(40,CGFloat(store.tasks.count)*36)))
+        }.scrollIndicators(.hidden).frame(height:min(112,max(40,CGFloat(store.visibleTasks.count)*36)))
     }
     private var addBar:some View {
         VStack(spacing:6){

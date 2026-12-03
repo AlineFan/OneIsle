@@ -1,0 +1,74 @@
+{
+  "sprite-cottage-day": [
+    0.5,
+    0.741
+  ],
+  "sprite-cottage-night": [
+    0.5,
+    0.741
+  ],
+  "sprite-barn-day": [
+    0.5,
+    0.687
+  ],
+  "sprite-barn-night": [
+    0.5,
+    0.688
+  ],
+  "barn-day": [
+    0.807,
+    0.876
+  ],
+  "barn-night": [
+    0.807,
+    0.878
+  ],
+  "lighthouse-day": [
+    0.464,
+    0.911
+  ],
+  "lighthouse-night": [
+    0.464,
+    0.91
+  ],
+  "folly-tower-day": [
+    0.532,
+    0.9
+  ],
+  "folly-tower-night": [
+    0.53,
+    0.9
+  ],
+  "town-hall-day": [
+    0.283,
+    0.811
+  ],
+  "town-hall-night": [
+    0.283,
+    0.907
+  ],
+  "market-day-day": [
+    0.419,
+    0.698
+  ],
+  "market-day-night": [
+    0.419,
+    0.698
+  ],
+  "wedding-day": [
+    0.5,
+    0.562
+  ],
+  "wedding-night": [
+    0.5,
+    0.562
+  ],
+  "festival-day": [
+    0.514,
+    0.54
+  ],
+  "festival-night": [
+    0.514,
+    0.54
+  ]
+}

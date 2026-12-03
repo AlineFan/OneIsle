@@ -7,8 +7,8 @@ import SwiftUI
         try FileManager.default.createDirectory(at:output,withIntermediateDirectories:true)
         var w=AchievementAtlas.initial();let d=w.activeDomain
         let center=d.center
-        for (i,kind) in [AchievementKind.cottage,.barn,.lighthouse,.cottage,.pineTree,.oakTree].enumerated() {
-            let p=AtlasPoint(x:center.x+Double(i%3-1)*100,y:center.y+Double(i/3)*95)
+        for (i,kind) in [AchievementKind.cottage,.barn,.lighthouse,.watchtower,.academyHall,.cottage,.pineTree,.oakTree].enumerated() {
+            let p=AtlasPoint(x:center.x+Double(i%3-1)*110,y:center.y+Double(i/3)*100)
             w.plant(title:kind.title,note:"固定视觉验收场景",kind:kind,at:p,domain:d)
         }
         w.checkpoints=[AtlasCheckpoint(id:UUID(),domainID:d.id,title:"阶段完成",position:AtlasPoint(x:center.x-15,y:center.y-80),completed:true)]
@@ -43,9 +43,9 @@ struct ArtSheet:View {
         Canvas {context,size in
             let p=AtlasPalette(night:night)
             context.fill(Path(CGRect(origin:.zero,size:size)),with:.color(p.paper))
-            for i in 0..<5 {var c=context;c.translateBy(x:100+Double(i)*210,y:150);c.scaleBy(x:2.5,y:2.5);AtlasBuildingArt.cottage(roof:AchievementAtlas.roofs[i],context:&c,palette:p)}
-            var barn=context;barn.translateBy(x:180,y:390);barn.scaleBy(x:3,y:3);AtlasBuildingArt.barn(context:&barn,palette:p)
-            var light=context;light.translateBy(x:480,y:430);light.scaleBy(x:3,y:3);AtlasBuildingArt.lighthouse(context:&light,palette:p)
+            for i in 0..<5 {var c=context;c.translateBy(x:100+Double(i)*210,y:150);c.scaleBy(x:2.5,y:2.5);LittleCityArt.draw("cottage",at:.zero,rotation:i%4,roof:AchievementAtlas.roofs[i],night:night,unit:15,context:&c)}
+            var barn=context;barn.translateBy(x:180,y:420);LittleCityArt.draw("barn",at:.zero,rotation:1,night:night,unit:38,context:&barn)
+            var light=context;light.translateBy(x:520,y:470);LittleCityArt.draw("lighthouse",at:.zero,night:night,unit:55,context:&light)
             var forest=context;forest.translateBy(x:730,y:410);forest.scaleBy(x:2.5,y:2.5);ReferenceTreeArt.draw(at:.zero,pine:true,night:night,context:&forest);ReferenceTreeArt.draw(at:CGPoint(x:45,y:10),pine:false,night:night,context:&forest)
             var relief=context;relief.translateBy(x:210,y:650);relief.scaleBy(x:2.2,y:2.2);AtlasRelief.ridge(at:.zero,width:160,height:45,seed:41,highland:true,context:&relief,palette:p)
             var celebration=context;celebration.translateBy(x:720,y:650);celebration.scaleBy(x:2,y:2);AtlasFestiveLayer.tree(at:.zero,time:1,context:&celebration,palette:p);var stall=celebration;stall.translateBy(x:45,y:5);AtlasFestiveLayer.stall(context:&stall,palette:p);AtlasFestiveLayer.garland(from:CGPoint(x:-45,y:-35),to:CGPoint(x:80,y:-25),time:1,context:&celebration,palette:p)

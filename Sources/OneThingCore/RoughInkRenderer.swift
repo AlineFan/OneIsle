@@ -2,14 +2,21 @@ import SwiftUI
 
 struct AtlasPalette {
     let night: Bool
-    var paper: Color { hex(night ? 0x162328 : 0xEFE4C6) }
-    var grass: Color { hex(night ? 0x1C2E32 : 0xBCCB74) }
-    var water: Color { hex(night ? 0x233E4F : 0x67A2BE) }
-    var ink: Color { hex(night ? 0x95AFA5 : 0x3C3022) }
-    var text: Color { hex(night ? 0xF2E5C7 : 0x3C3022) }
-    var card: Color { hex(night ? 0x1C2E32 : 0xF4EACF) }
-    var route: Color { hex(night ? 0xE08E64 : 0xC4462E) }
-    var road: Color { hex(night ? 0x637064 : 0xE4D6B2) }
+    var paper: Color { hex(night ? 0x263340 : 0xDFD0A0) }
+    var paperLight: Color { hex(night ? 0x63757A : 0xF0E3BA) }
+    var grass: Color { hex(night ? 0x455A4C : 0xBFCD75) }
+    var grassLight: Color { hex(night ? 0x62705A : 0xCCD68A) }
+    var grassShade: Color { hex(night ? 0x2D433D : 0xA9BB61) }
+    var water: Color { hex(night ? 0x253E50 : 0xADB790) }
+    var waterLight: Color { hex(night ? 0x3A5468 : 0xBDC4A6) }
+    var waterDeep: Color { hex(night ? 0x16293A : 0x9CA98B) }
+    var waterLine: Color { hex(night ? 0x718B93 : 0x75816B) }
+    var shoreDark: Color { hex(night ? 0x122939 : 0x6E7355) }
+    var ink: Color { hex(night ? 0x95AFA5 : 0x403B27) }
+    var text: Color { hex(night ? 0xF2E5C7 : 0x322D21) }
+    var card: Color { hex(night ? 0x1C2C3A : 0xF5EACD) }
+    var route: Color { hex(night ? 0xD47755 : 0xA7462E) }
+    var road: Color { hex(night ? 0x6E6853 : 0xD4C082) }
     var roofs: [Color] { AchievementAtlas.roofs.map { hex($0).opacity(night ? 0.45 : 1) } }
     private func hex(_ value: UInt32) -> Color { Theme.color(hex: value) }
 }

@@ -20,7 +20,60 @@ enum LittleCityArt {
         return models
     }()
     private static var cache:[String:Rendered]=[:]
+    private static var spriteCache:[String:Rendered?]=[:]
+    /// Transparent PNG sprites rendered by the upstream Almanac pipeline (tools/sprite), day and night.
+    /// Anchors come from anchors.json: the recipe's centre column at ground level, as picture fractions.
+    private static let spriteAnchors:[String:[Double]] = {
+        #if SWIFT_PACKAGE
+        let url=Bundle.module.url(forResource:"lc-anchors",withExtension:"json") ?? Bundle.main.url(forResource:"lc-anchors",withExtension:"json")
+        #else
+        let url=Bundle.main.url(forResource:"lc-anchors",withExtension:"json")
+        #endif
+        let path=url?.path ?? FileManager.default.currentDirectoryPath+"/Sources/OneThingCore/Resources/lc-anchors.json"
+        guard let data=try? Data(contentsOf:URL(fileURLWithPath:path)),let table=try? JSONDecoder().decode([String:[Double]].self,from:data) else{return [:]}
+        return table
+    }()
+    /// Mesh names that have an upstream Almanac sprite; everything else keeps the mesh renderer.
+    static let spriteIDs:[String:String]=[
+        "cottage":"sprite-cottage","barn":"sprite-barn","lighthouse":"lighthouse",
+        "tower":"folly-tower","hall":"town-hall",
+    ]
+    /// Drawn height in points at unit 22; other units scale proportionally.
+    static let spriteHeights:[String:Double]=[
+        "cottage":52,"barn":50,"lighthouse":62,"tower":56,"hall":54,
+    ]
+    static func sprite(_ name:String,night:Bool)->Rendered? {
+        guard let id=spriteIDs[name] else{return nil}
+        let key="\(id)-\(night ? "night":"day")"
+        if let cached=spriteCache[key] {return cached}
+        func load(_ bundle:Bundle?)->Rendered? {
+            guard let url=bundle?.url(forResource:"lc-\(key)",withExtension:"png"),let image=NSImage(contentsOf:url) else{return nil}
+            var rect=CGRect(origin:.zero,size:image.size)
+            guard image.cgImage(forProposedRect:&rect,context:nil,hints:nil) != nil else{return nil}
+            let anchor=spriteAnchors[key] ?? [0.5,0.9]
+            return Rendered(image:image,bounds:CGRect(x:-image.size.width*anchor[0],y:-image.size.height*anchor[1],width:image.size.width,height:image.size.height))
+        }
+        #if SWIFT_PACKAGE
+        var result=load(Bundle.module) ?? load(Bundle.main)
+        #else
+        var result=load(Bundle.main)
+        #endif
+        if result == nil,let image=NSImage(contentsOfFile:FileManager.default.currentDirectoryPath+"/Sources/OneThingCore/Resources/lc-\(key).png") {
+            var rect=CGRect(origin:.zero,size:image.size)
+            if image.cgImage(forProposedRect:&rect,context:nil,hints:nil) != nil {
+                let anchor=spriteAnchors[key] ?? [0.5,0.9]
+                result=Rendered(image:image,bounds:CGRect(x:-image.size.width*anchor[0],y:-image.size.height*anchor[1],width:image.size.width,height:image.size.height))
+            }
+        }
+        spriteCache[key]=result
+        return result
+    }
     static func draw(_ name:String,at point:CGPoint,rotation:Int=0,roof:UInt32?=nil,night:Bool=false,unit:Double=22,context:inout GraphicsContext){
+        if let sprite=sprite(name,night:night) {
+            let scale=(spriteHeights[name] ?? 48)*(unit/22)/sprite.image.size.height
+            context.draw(Image(nsImage:sprite.image),in:CGRect(x:point.x+sprite.bounds.minX*scale,y:point.y+sprite.bounds.minY*scale,width:sprite.bounds.width*scale,height:sprite.bounds.height*scale))
+            return
+        }
         guard let art=render(name,rotation:rotation,roof:roof,night:night) else{return}
         let scale=unit/22
         context.draw(Image(nsImage:art.image),in:CGRect(x:point.x+art.bounds.minX*scale,y:point.y+art.bounds.minY*scale,width:art.bounds.width*scale,height:art.bounds.height*scale))
@@ -30,12 +83,7 @@ enum LittleCityArt {
         if let art=cache[key] {return art}
         guard let mesh=meshes[name] else{return nil}
         let isBuilding=["cottage","townhouse","tallhouse","longhouse","hall","tower"].contains(name)
-        func elevation(_ y:Double)->Double {
-            guard isBuilding,name != "tower" else{return y}
-            // Preserve upstream construction; flatten storeys to the low village scale of the map.
-            let top=name=="townhouse" || name=="hall" ? 1.6:(name=="tallhouse" ? 2.4:0.8)
-            return min(y,top)*(name=="hall" ? 0.72:0.42)+max(0,y-top)*0.78
-        }
+        func elevation(_ y:Double)->Double {y}
         let angle=(name=="cat" ? 0:Double.pi/4)+Double(rotation%4)*Double.pi/2,cosine=cos(angle),sine=sin(angle)
         func project(_ i:Int)->CGPoint {
             let x=mesh.position[i*3],y=mesh.position[i*3+1],z=mesh.position[i*3+2]
@@ -60,7 +108,6 @@ enum LittleCityArt {
         for i in faces {
             let pattern=mesh.pattern[i]%32
             var rgb=(0..<3).map{mesh.color[i*3+$0]/255}
-            if isBuilding && [4,6,12,16].contains(pattern) {rgb=[0.88,0.82,0.65]}
             if let roof,pattern==2 || pattern==15 {rgb=[Double(roof>>16&255)/255,Double(roof>>8&255)/255,Double(roof&255)/255]}
             let illumination=pattern==25 ? 1:0.82+0.18*max(0,mesh.normal[i*3+1]*0.8-mesh.normal[i*3]*0.2+mesh.normal[i*3+2]*0.35)
             if night && pattern != 25 {rgb=rgb.enumerated().map{ $0.element * [0.42,0.5,0.6][$0.offset] }}
