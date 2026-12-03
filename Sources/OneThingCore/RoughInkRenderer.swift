@@ -1,0 +1,47 @@
+import SwiftUI
+
+struct AtlasPalette {
+    let night: Bool
+    var paper: Color { hex(night ? 0x162328 : 0xEFE4C6) }
+    var grass: Color { hex(night ? 0x1C2E32 : 0xBCCB74) }
+    var water: Color { hex(night ? 0x233E4F : 0x67A2BE) }
+    var ink: Color { hex(night ? 0x95AFA5 : 0x3C3022) }
+    var text: Color { hex(night ? 0xF2E5C7 : 0x3C3022) }
+    var card: Color { hex(night ? 0x1C2E32 : 0xF4EACF) }
+    var route: Color { hex(night ? 0xE08E64 : 0xC4462E) }
+    var road: Color { hex(night ? 0x637064 : 0xE4D6B2) }
+    var roofs: [Color] { AchievementAtlas.roofs.map { hex($0).opacity(night ? 0.45 : 1) } }
+    private func hex(_ value: UInt32) -> Color { Theme.color(hex: value) }
+}
+
+struct RoughInkRenderer {
+    static func path(_ points: [CGPoint], seed: UInt64, closed: Bool = false, roughness: Double = 0.65) -> Path {
+        guard let first = points.first else { return Path() }
+        var p = Path(); p.move(to: first)
+        var rng = SeededRNG(seed: seed)
+        let sequence = closed ? points + [first] : points
+        for i in 1..<sequence.count {
+            let a = sequence[i-1], b = sequence[i], length = hypot(b.x-a.x,b.y-a.y)
+            let count = max(1, Int(length / 5))
+            for n in 1...count {
+                let t = Double(n) / Double(count), offset = n == count ? 0 : (rng.unit()*2-1)*roughness
+                p.addLine(to: CGPoint(x: a.x+(b.x-a.x)*t-(b.y-a.y)/max(1,length)*offset,
+                                     y: a.y+(b.y-a.y)*t+(b.x-a.x)/max(1,length)*offset))
+            }
+        }
+        if closed { p.closeSubpath() }; return p
+    }
+    static func watercolor(_ points: [CGPoint], color: Color, context: inout GraphicsContext, palette: AtlasPalette, seed: UInt64) {
+        context.fill(path(points,seed:seed,closed:true,roughness:0.25),with:.color(color))
+        let shifted = points.map { CGPoint(x:$0.x+0.8,y:$0.y-0.8) }
+        context.stroke(path(shifted,seed:seed,closed:true),with:.color(palette.ink.opacity(0.65)),lineWidth:0.85)
+    }
+    static func house(at p:CGPoint,color:Color,context:inout GraphicsContext,palette:AtlasPalette,seed:UInt64) {
+        let rgb=NSColor(color).usingColorSpace(.deviceRGB)
+        let roof=rgb.map{UInt32($0.redComponent*255)<<16 | UInt32($0.greenComponent*255)<<8 | UInt32($0.blueComponent*255)}
+        LittleCityArt.draw("longhouse",at:p,rotation:Int(seed%4),roof:roof,night:palette.night,unit:13,context:&context)
+    }
+    static func tree(at p: CGPoint, pine: Bool, context: inout GraphicsContext, palette: AtlasPalette, seed: UInt64) {
+        ReferenceTreeArt.draw(at:p,pine:pine,night:palette.night,context:&context)
+    }
+}
