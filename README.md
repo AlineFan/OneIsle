@@ -38,9 +38,7 @@ OneIsle 把这些痕迹变成一座座岛。不同的生活领域有自己的土
 
 OneIsle 在此基础上实现 macOS 原生专注产品：单任务计时与复盘、领域/目标/成绩数据模型、奖励规则，以及 Swift 与地图引擎之间的同步和交互。地图通过 `WKWebView` 加载本地打包的离线引擎；飞碟使用上游几何，小猫驾驶员是本项目的定制部分。
 
-当前 Web 引擎固定使用上游提交 [`20e20eb8ad312294a5ae8ed83c65f14656f94f4d`](https://github.com/yaoderek/littlecity.io/commit/20e20eb8ad312294a5ae8ed83c65f14656f94f4d)。早期原生几何资源的来源版本另见[资产说明](Scripts/LittleCity/README.md)。
-
-Little City 以 MIT 许可证发布，版权与许可声明见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)，完整声明也随应用资源打包。感谢 Derek Yao 及其贡献者提供这样一个有生命力的小城世界。
+感谢 Derek Yao 及其贡献者提供这样一个有生命力的小城世界。
 
 ## 从源码运行
 
