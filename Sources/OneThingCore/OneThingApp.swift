@@ -24,6 +24,7 @@ private final class OneThingAppDelegate: NSObject, NSApplicationDelegate {
     private var mode = DisplayMode.automatic
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NotificationCenter.default.addObserver(self,selector:#selector(updateLanguage),name:AppLanguage.changed,object:nil)
         do {
             var persistence = try PersistenceManager()
             #if DEBUG
@@ -69,9 +70,9 @@ private final class OneThingAppDelegate: NSObject, NSApplicationDelegate {
             }
         } catch {
             let alert = NSAlert()
-            alert.messageText = "无法读取 One Thing 数据"
-            alert.informativeText = "现有文件没有被修改。请检查 ~/Library/Application Support/OneThing/data.json 后重新打开。\n\n\(error.localizedDescription)"
-            alert.addButton(withTitle: "退出")
+            alert.messageText = L("无法读取 OneIsle 数据")
+            alert.informativeText = L("现有文件没有被修改。请检查 ~/Library/Application Support/OneThing/data.json 后重新打开。\n\n{0}", error.localizedDescription)
+            alert.addButton(withTitle: L("退出"))
             alert.runModal()
             NSApp.terminate(nil)
         }
@@ -85,6 +86,7 @@ private final class OneThingAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        NotificationCenter.default.removeObserver(self)
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
         notch?.hide()
     }
@@ -96,6 +98,7 @@ private final class OneThingAppDelegate: NSObject, NSApplicationDelegate {
         }
         adaptToScreen()
     }
+    @objc private func updateLanguage(){NSApp.mainMenu=ApplicationMenu.make();menuBar?.refresh()}
 
     private func adaptToScreen() {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { notch?.hide(); return }

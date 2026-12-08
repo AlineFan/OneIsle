@@ -18,15 +18,9 @@ struct ObsidianExporter: ObsidianExporting {
         let marker="<!-- one-thing:\(record.id.uuidString) -->"
         let existing=FileManager.default.fileExists(atPath:path.path) ? try String(contentsOf:path,encoding:.utf8):""
         if existing.contains(marker) { return }
-        let header=existing.isEmpty ? "---\ntype: one-thing-log\napp: One Thing\nschema_version: 2\n---\n":""
+        let header=existing.isEmpty ? "---\ntype: one-thing-log\napp: OneIsle\nschema_version: 2\n---\n":""
         let block=header+markdown(record)+"\n"+marker+"\n"
-        if !FileManager.default.fileExists(atPath:path.path) {
-            try Data(block.utf8).write(to:path,options:.atomic)
-        } else {
-            let handle=try FileHandle(forWritingTo:path)
-            defer { try? handle.close() }
-            try handle.seekToEnd();try handle.write(contentsOf:Data(block.utf8));try handle.synchronize()
-        }
+        try Data((existing+block).utf8).write(to:path,options:.atomic)
     }
     static func markdown(_ r:FocusRecord)->String {
         let outcome=r.outcome ?? (r.overtimeSeconds>0 ? .completedOvertime:.completedOnTime)
@@ -50,10 +44,10 @@ struct ObsidianExporter: ObsidianExporting {
         - actual_min:: \(String(format:"%.2f",r.focusedSeconds/60))
         - overtime_min:: \(String(format:"%.2f",r.overtimeSeconds/60))
         - feedback:: \(field(r.notes))
-        - tags:: #onething #focus #\(outcome.rawValue)
+        - tags:: #oneisle #focus #\(outcome.rawValue)
         """
     }
     private static func date(_ value:Date,_ format:String)->String { let f=DateFormatter();f.locale=Locale(identifier:"en_US_POSIX");f.dateFormat=format;return f.string(from:value) }
     private static func field(_ s:String)->String {s.replacingOccurrences(of:"\r",with:"").replacingOccurrences(of:"\n",with:"<br>").replacingOccurrences(of:"<!--",with:"&lt;!--")}
-    enum ExportError:LocalizedError {case reauthorize;var errorDescription:String?{"请重新选择 Obsidian 库目录。"}}
+    enum ExportError:LocalizedError {case reauthorize;var errorDescription:String?{L("请重新选择 Obsidian 库目录。")}}
 }

@@ -19,7 +19,7 @@ it('starts empty and adds exactly the saved objects without auto street props',(
  const bare=buildTown(a);expect(bare.placements).toHaveLength(0);expect(bare.shape.structures.size).toBe(0);expect(bare.dressing.props).toHaveLength(0);
  const withGoal=buildTown({...a,entities:[{id:'g',type:'milestone',title:'goal',asset:'clock-tower',point:[0,0],progress:0,festive:false,rotation:0}]});
  expect(withGoal.placements.map(p=>p.entity.id)).toEqual(['g']);expect(withGoal.dressing.props).toHaveLength(0);
- expect(withGoal.dressing.actors.every(x=>['windmill-sails','mill-cap','window-light','lighthouse-beam','sailboat','fishing-boat','rowboat','ship-call'].includes(x.type))).toBe(true);
+ expect(withGoal.dressing.actors.every(x=>['door-leaf','windmill-sails','mill-cap','window-light','lighthouse-beam','sailboat','fishing-boat','rowboat','ship-call'].includes(x.type))).toBe(true);
 });
 it('includes neighbouring offscreen land in the navigation mask without drawing it twice',()=>{
  const b={...a,id:'b',polygons:a.polygons.map(poly=>poly.map(([x,z])=>[x+410,z] as [number,number]))};

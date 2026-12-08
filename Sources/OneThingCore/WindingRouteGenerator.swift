@@ -67,7 +67,7 @@ struct AtlasRoute: Codable, Equatable {
 
 enum RouteError: LocalizedError {
     case unreachable
-    var errorDescription: String? { "这个落点暂时没有可通行的路线，请选择另一处陆地。" }
+    var errorDescription: String? { L("这个落点暂时没有可通行的路线，请选择另一处陆地。") }
 }
 
 struct WindingRouteGenerator {

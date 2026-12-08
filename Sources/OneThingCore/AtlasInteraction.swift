@@ -6,7 +6,7 @@ enum AtlasPanelInteraction {
         return ids[((ids.firstIndex(of:id) ?? 0)+1)%ids.count]
     }
     static func waystations()->[AtlasMilestone] {
-        zip(["启程驿站","中途营地","冲刺隘口"],[0.25,0.5,0.75]).map{AtlasMilestone(title:$0,progress:$1)}
+        zip([L("启程驿站"),L("中途营地"),L("冲刺隘口")],[0.25,0.5,0.75]).map{AtlasMilestone(title:$0,progress:$1)}
     }
 }
 struct AtlasViewport {

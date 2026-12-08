@@ -4,7 +4,7 @@ import SwiftUI
 
 struct OneThingPreviewApp: App {
     var body: some Scene {
-        WindowGroup("One Thing · Preview") {
+        WindowGroup("OneIsle · Preview") {
             OneThingPreviewRoot()
                 .frame(minWidth: 600, minHeight: 480)
                 .background(PreviewWindowConfiguration())

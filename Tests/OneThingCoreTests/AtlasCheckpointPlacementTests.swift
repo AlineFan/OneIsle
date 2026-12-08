@@ -50,6 +50,20 @@ final class AtlasCheckpointPlacementTests:XCTestCase {
         XCTAssertEqual(reloaded.achievementAtlas.checkpoints,[marker])
         XCTAssertEqual(reloaded.achievementAtlas.activeDomainID,other.id)
     }
+    func testCheckpointFitsNarrowLandWithoutRequiringAHallFootprint() throws {
+        var world=AchievementAtlas.initial()
+        let domain=MapDomain(id:UUID(),name:"狭长陆地",accent:0x7FA372,center:AtlasPoint(x:0,y:0),radiusX:26,radiusY:100,seed:107,outline:[AtlasPoint(x:-26,y:-100),AtlasPoint(x:26,y:-100),AtlasPoint(x:26,y:100),AtlasPoint(x:-26,y:100)])
+        world.domains=[domain];world.activeDomainID=domain.id;world.milestones=[];world.achievements=[];world.checkpoints=[];world.city=[]
+        let point=AtlasPoint(x:0,y:0)
+        XCTAssertNotNil(world.achievementPlacementIssue(at:point,kind:.academyHall))
+        XCTAssertEqual(world.achievementPlacementIssue(at:AtlasPoint(x:24,y:60),kind:.lighthouse)?.errorDescription,"此处靠近岸边，空间不足，请稍向陆地内侧移动。")
+        let id=try world.placeCheckpoint(title:"阶段发布",at:point)
+        XCTAssertEqual(world.checkpoints.first?.id,id)
+        XCTAssertEqual(world.checkpoints.first?.position,point)
+        XCTAssertEqual(world.checkpoints.first?.domainID,domain.id)
+        let restored=try JSONDecoder().decode(AchievementAtlas.self,from:JSONEncoder().encode(world))
+        XCTAssertEqual(restored.checkpoints,world.checkpoints)
+    }
     func testInvalidWaterAndOccupiedLandDoNotChangeSelectionOrMarkers() throws {
         var w=AchievementAtlas.initial()
         let before=w

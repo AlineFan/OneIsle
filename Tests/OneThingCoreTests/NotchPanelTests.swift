@@ -15,7 +15,7 @@ final class NotchPanelTests: XCTestCase {
     }
 
     @MainActor
-    func testPanelAndHostingRemainTransparentWithoutSystemShadow() throws {
+    func testPanelAndHostingRemainTransparentWithOnlySystemShadow() throws {
         let (_, controller) = try makeController()
         defer { controller.panel.close() }
         let panel = controller.panel
@@ -24,7 +24,7 @@ final class NotchPanelTests: XCTestCase {
 
         XCTAssertFalse(panel.isOpaque)
         XCTAssertEqual(panel.backgroundColor.alphaComponent, 0)
-        XCTAssertFalse(panel.hasShadow)
+        XCTAssertTrue(panel.hasShadow)
         XCTAssertFalse(hostingView.isOpaque)
         XCTAssertFalse(layer.isOpaque)
         XCTAssertEqual(try XCTUnwrap(layer.backgroundColor).alpha, 0)
@@ -32,21 +32,21 @@ final class NotchPanelTests: XCTestCase {
     }
 
     @MainActor
-    func testHostingSizeMatchesHIGThreeZonesWithoutLosingShadowMargins() async throws {
+    func testHostingSizeMatchesContentWithoutArtificialShadowMargins() async throws {
         let (store, controller) = try makeController()
         defer { controller.panel.close() }
         let hostingView = try XCTUnwrap(controller.panel.contentView)
         try store.addTask(title: "第一件事", plannedSeconds: 60)
-        let collapsed = try await waitForSize(of: hostingView) { $0.width == 612 && $0.height == 257 }
-        XCTAssertEqual(collapsed.width - 356, 128 * 2)
-        XCTAssertEqual(collapsed.height - 97, 160)
+        let collapsed = try await waitForSize(of: hostingView) { $0.width == 376 && $0.height == 97 }
+        XCTAssertEqual(collapsed.width,376)
+        XCTAssertEqual(collapsed.height,97)
 
         store.isExpanded = true
-        let expanded = try await waitForSize(of: hostingView) { $0.width == 612 && $0.height > collapsed.height }
-        XCTAssertEqual(expanded.width - 356, 128 * 2)
+        let expanded = try await waitForSize(of: hostingView) { $0.width == 376 && $0.height > collapsed.height }
+        XCTAssertEqual(expanded.width,376)
         try store.addTask(title: "第二件事", plannedSeconds: 120)
-        let withMoreTasks = try await waitForSize(of: hostingView) { $0.width == 612 && $0.height > expanded.height }
-        XCTAssertEqual(withMoreTasks.height-expanded.height,32,accuracy:1)
+        let withMoreTasks = try await waitForSize(of: hostingView) { $0 == expanded }
+        XCTAssertEqual(withMoreTasks,expanded,"The deck scrolls rather than growing with the queue")
 
         store.isExpanded = false
         let collapsedAgain = try await waitForSize(of: hostingView) { $0 == collapsed }
@@ -59,7 +59,7 @@ final class NotchPanelTests: XCTestCase {
         let (_, controller) = try makeController()
         defer { controller.panel.close() }
         let hostingView = try XCTUnwrap(controller.panel.contentView)
-        let size = try await waitForSize(of: hostingView) { $0.width == 612 && $0.height == 257 }
+        let size = try await waitForSize(of: hostingView) { $0.width == 376 && $0.height == 97 }
         hostingView.setFrameSize(size)
         hostingView.layoutSubtreeIfNeeded()
         let bitmap = try XCTUnwrap(hostingView.bitmapImageRepForCachingDisplay(in: hostingView.bounds))
@@ -71,23 +71,15 @@ final class NotchPanelTests: XCTestCase {
             return try XCTUnwrap(bitmap.colorAt(x: pixelX, y: pixelY)?.usingColorSpace(.deviceRGB))
         }
 
-        for point in [CGPoint(x: 1, y: 1), CGPoint(x: size.width - 2, y: 1),
-                      CGPoint(x: 1, y: size.height - 2), CGPoint(x: size.width - 2, y: size.height - 2),
-                      CGPoint(x: 1, y: size.height / 2), CGPoint(x: size.width - 2, y: size.height / 2)] {
-            XCTAssertLessThanOrEqual(try color(x: point.x, y: point.y).alphaComponent, 1 / 255,
-                                     "The outer window margin must not paint a rectangular background")
+        // Only the two lower corners are rounded; the top attaches to the notch.
+        // One bitmap edge must be transparent at both sides, regardless of row orientation.
+        for x:CGFloat in [1,size.width-2] {
+            let edges=try [color(x:x,y:1),color(x:x,y:size.height-2)]
+            XCTAssertLessThanOrEqual(edges.map(\.alphaComponent).min()!,1/255)
         }
-        // Bitmap row orientation can differ across display backings; one sample is in the
-        // parchment below the track, the other is in the lower shadow margin.
-        let samples = try [color(x: size.width / 2, y: 60), color(x: size.width / 2, y: size.height - 60)]
-        let capsule = try XCTUnwrap(samples.max { $0.alphaComponent < $1.alphaComponent })
-        XCTAssertGreaterThanOrEqual(capsule.alphaComponent, 0.93)
-        XCTAssertLessThanOrEqual(capsule.alphaComponent, 0.98)
-        XCTAssertGreaterThan(capsule.redComponent, 0.65)
-        XCTAssertGreaterThan(capsule.greenComponent, 0.65)
-        XCTAssertGreaterThan(capsule.blueComponent, 0.45)
-        let topOrBottom = try [color(x: size.width / 2, y: 1), color(x: size.width / 2, y: size.height - 2)]
-        XCTAssertLessThanOrEqual(try XCTUnwrap(topOrBottom.map(\.alphaComponent).min()), 1 / 255)
+        let capsule=try color(x:size.width/2,y:60)
+        XCTAssertGreaterThanOrEqual(capsule.alphaComponent,0.93)
+        XCTAssertGreaterThan(capsule.redComponent,0.65)
         XCTAssertFalse(controller.panel.isVisible)
     }
 

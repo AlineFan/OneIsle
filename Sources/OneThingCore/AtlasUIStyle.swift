@@ -13,8 +13,8 @@ struct AtlasUIColors {
     var border:Color {ink.opacity(night ? 0.11:0.10)}
     var borderHover:Color {ink.opacity(night ? 0.24:0.22)}
     var text:Color {color(0x221A12,0xF4EFE2)}
-    var secondary:Color {color(0x2A2118,0xF2EAD6).opacity(0.58)}
-    var tertiary:Color {color(0x2A2118,0xF2EAD6).opacity(0.34)}
+    var secondary:Color {color(0x2A2118,0xF2EAD6).opacity(0.65)}
+    var tertiary:Color {color(0x2A2118,0xF2EAD6).opacity(0.65)}
     var chip:Color {color(0x3A2E22,0xF2E8D2).opacity(night ? 0.09:0.06)}
     var active:Color {color(0x2A2118,0xF0E6CE)}
     var activeText:Color {color(0xFAF6EC,0x141B24)}
@@ -33,7 +33,6 @@ struct AtlasCard:ViewModifier {
     func body(content:Content)->some View {
         let colors=AtlasUIColors(night:scheme == .dark)
         content.background(strong ? colors.strong:colors.card,in:RoundedRectangle(cornerRadius:radius))
-            .overlay(RoundedRectangle(cornerRadius:radius).strokeBorder(colors.border,lineWidth:0.5))
     }
 }
 struct AtlasButtonStyle:ButtonStyle {
@@ -50,13 +49,11 @@ struct AtlasButtonStyle:ButtonStyle {
     func makeBody(configuration:Configuration)->some View {
         let c=AtlasUIColors(night:scheme == .dark)
         let foreground=kind == .primary ? Theme.color(hex:0xFFFBF4) : (kind == .selected ? c.activeText : (kind == .amber ? c.amber : (kind == .danger && hovering ? c.red:c.text)))
-        let background=kind == .primary ? c.red : (kind == .selected ? c.active : (kind == .amber ? c.amber.opacity(0.14) : (hovering ? c.hover:c.strong)))
+        let background=kind == .primary ? c.red : (kind == .selected ? c.active : (kind == .amber ? c.amber.opacity(0.14) : (hovering ? c.chip:.clear)))
         configuration.label.font(.system(size:fontSize,weight:kind == .primary ? .semibold:.medium))
             .foregroundStyle(foreground).padding(.horizontal,iconOnly ? 0:horizontalPadding)
             .frame(width:iconOnly ? height:nil,height:height)
             .background(background,in:Capsule())
-            .overlay(Capsule().strokeBorder(kind == .primary || kind == .selected ? .clear : (hovering ? c.borderHover:c.border),lineWidth:0.5))
-            .shadow(color:.black.opacity(0.07),radius:2,y:1)
             .contentShape(Capsule()).scaleEffect(configuration.isPressed && !reduceMotion ? 0.94:1)
             .opacity(enabled ? 1:0.45).onHover{hovering=$0}
             .animation(reduceMotion ? nil:.easeOut(duration:0.15),value:configuration.isPressed)
@@ -67,9 +64,9 @@ struct AtlasOutcomeBadge:View {
     @Environment(\.colorScheme) private var scheme
     var body:some View {
         let c=AtlasUIColors(night:scheme == .dark),color=c.outcome(outcome)
-        Text(outcome == .interrupted ? "已中断" : (outcome == .completedOnTime ? "已完成":outcome.title))
-            .font(.system(size:10,weight:.semibold)).foregroundStyle(color)
-            .padding(.horizontal,6).padding(.vertical,1.5).background(color.opacity(0.14),in:Capsule()).fixedSize()
+        Image(systemName:outcome == .interrupted ? "nosign":(outcome == .completedOvertime ? "clock.badge.checkmark":"checkmark"))
+            .font(.system(size:11,weight:.medium)).foregroundStyle(color).frame(width:18,height:18)
+            .help(outcome.title).accessibilityLabel(outcome.title)
     }
 }
 

@@ -42,6 +42,9 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             self?.resizePopover(to: size)
         })
         hostingController.sizingOptions = [.preferredContentSize]
+        hostingController.view.wantsLayer = true
+        hostingController.view.layer?.backgroundColor = NSColor.clear.cgColor
+        hostingController.view.layer?.isOpaque = false
         popover.contentViewController = hostingController
         resizePopover(to: hostingController.sizeThatFits(in: NSSize(width: CGFloat.greatestFiniteMagnitude,
                                                                    height: CGFloat.greatestFiniteMagnitude)))
@@ -132,9 +135,9 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             .foregroundColor: color
         ])
         button.imagePosition = isMenuBarMode ? .imageLeft : .imageOnly
-        button.toolTip = isMenuBarMode ? "One Thing · \(store.activeTask?.title ?? "待机")\n右键打开显示设置" : "One Thing 显示设置"
-        button.setAccessibilityLabel("One Thing")
-        button.setAccessibilityValue(isMenuBarMode ? "\(store.activeTask?.title ?? "待机")，\(time)" : "显示设置")
+        button.toolTip = isMenuBarMode ? L("OneIsle · {0}\n右键打开显示设置", store.activeTask?.title ?? L("待机")) : L("OneIsle 显示设置")
+        button.setAccessibilityLabel("OneIsle")
+        button.setAccessibilityValue(isMenuBarMode ? "\(store.activeTask?.title ?? L("待机"))，\(time)" : L("显示设置"))
     }
 
     @objc private func statusItemClicked(_ sender: Any?) {
@@ -179,15 +182,15 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             item.state = displayMode == mode ? .on : .off
             menu.addItem(item)
         }
-        addMode("自动适配屏幕", .automatic)
-        addMode("始终使用菜单栏", .menuBar)
+        addMode(L("自动适配屏幕"), .automatic)
+        addMode(L("始终使用菜单栏"), .menuBar)
         #if DEBUG
-        addMode("显示顶部胶囊（调试）", .debugNotch)
+        addMode(L("显示顶部胶囊（调试）"), .debugNotch)
         #endif
         menu.addItem(.separator())
-        let settings=NSMenuItem(title:"设置…",action:#selector(openAtlasSettings(_:)),keyEquivalent:",")
+        let settings=NSMenuItem(title:L("设置…"),action:#selector(openAtlasSettings(_:)),keyEquivalent:",")
         settings.target=self;menu.addItem(settings)
-        let quit = NSMenuItem(title: "退出 One Thing", action: #selector(quitApplication(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: L("退出 OneIsle"), action: #selector(quitApplication(_:)), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button)
@@ -211,7 +214,7 @@ struct MenuBarPopoverContent: View {
     let onSizeChange: (CGSize) -> Void
 
     var body: some View {
-        IslandView(store: store, presentation: .menuBar)
+        IslandView(store: store, presentation: .popover)
             .fixedSize(horizontal: true, vertical: true)
             .background(GeometryReader { geometry in
                 Color.clear.preference(key: MenuBarPopoverSizeKey.self, value: geometry.size)

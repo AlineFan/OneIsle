@@ -19,6 +19,7 @@ final class FocusStore {
     private(set) var feedbackOutcome: FocusOutcome = .completedEarly
     var returnInterruptedToQueue = true
     var showAtlas: () -> Void = {}
+    var achievementToPresent:UUID?
     var showTasks: () -> Void = {}
     var showSettings: () -> Void = {}
     var isAtlasPresented=false
@@ -86,6 +87,10 @@ final class FocusStore {
         }
         if var world=data.achievementAtlas,world.journeyAnchor==nil {
             world.anchorJourney()
+            data.achievementAtlas=world
+            try persistence.save(data)
+        }
+        if var world=data.achievementAtlas,world.migrateFocusPlants() {
             data.achievementAtlas=world
             try persistence.save(data)
         }
@@ -159,7 +164,7 @@ final class FocusStore {
     @discardableResult
     func startTask(id: UUID) -> Bool {
         guard appState == .idle else {
-            inlineMessage = "一次只能专注一件事：请先打断或放弃当前任务"
+            inlineMessage = L("一次只能专注一件事：请先打断或放弃当前任务")
             return false
         }
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return false }
@@ -190,7 +195,7 @@ final class FocusStore {
                 self.segmentStartedAt = nil
                 appState = .timeUp
                 isExpanded = true
-                playReminder()
+                if !atlas.muted {playReminder()}
             }
         } else {
             elapsedSeconds = total
@@ -290,6 +295,13 @@ final class FocusStore {
         history=updated;tasks=updatedTasks;goals=updatedGoals;atlas=updatedPreferences;pendingExports=exports;achievementAtlas=updatedWorld
         reset()
         retryExports()
+        if let achievementID {requestAchievementPlacement(achievementID)}
+    }
+
+    func requestAchievementPlacement(_ id:UUID) {
+        guard achievementAtlas.pendingAchievements.contains(where:{$0.id==id}) else{return}
+        achievementToPresent=id
+        showAtlas()
     }
 
     func interruptTask() {
@@ -309,6 +321,7 @@ final class FocusStore {
     func saveAtlasPreferences(_ value: AtlasPreferences) throws {
         try persistence.save(StoredData(tasks:activeTask.map{[$0]+tasks} ?? tasks,history:history,goals:goals,atlas:value,pendingExports:pendingExports,achievementAtlas:achievementAtlas))
         atlas=value
+        if value.muted {NSSound(named:"Glass")?.stop()}
     }
 
     func saveGoal(_ goal: AtlasGoal) throws {
@@ -322,6 +335,7 @@ final class FocusStore {
 
     func updateAchievementAtlas(_ change:(inout AchievementAtlas)throws->Void) throws {
         var next=achievementAtlas;try change(&next)
+        guard next.achievements.allSatisfy({$0.allows($0.kind)}) else{throw AtlasActionError.focusPlantOnly}
         try persistence.save(StoredData(tasks:activeTask.map{[$0]+tasks} ?? tasks,history:history,goals:goals,atlas:atlas,pendingExports:pendingExports,achievementAtlas:next))
         achievementAtlas=next
     }
@@ -377,8 +391,31 @@ final class FocusStore {
         return history.first.flatMap{record in achievementAtlas.achievements.first{$0.recordID==record.id}?.id}
     }
 
+    func deleteHistory(_ ids:Set<UUID>) throws {
+        let next=history.filter{!ids.contains($0.id)},exports=pendingExports.filter{!ids.contains($0)}
+        // Map landmarks and earned progress remain; recordID retains provenance.
+        try persistence.save(StoredData(tasks:activeTask.map{[$0]+tasks} ?? tasks,history:next,goals:goals,atlas:atlas,pendingExports:exports,achievementAtlas:achievementAtlas))
+        history=next;pendingExports=exports
+    }
+    func editHistory(_ id:UUID,title:String,notes:String) throws {
+        let title=title.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !title.isEmpty,let index=history.firstIndex(where:{$0.id==id}) else{throw FocusError.invalidTask}
+        var next=history
+        next[index].task.title=title;next[index].notes=notes.trimmingCharacters(in:.whitespacesAndNewlines)
+        try persistence.save(snapshot(tasks:activeTask.map{[$0]+tasks} ?? tasks,history:next))
+        history=next
+    }
+    func exportHistoryToObsidian() throws {
+        guard atlas.vaultBookmark != nil else{throw ObsidianExporter.ExportError.reauthorize}
+        let ids=history.sorted{$0.endedAt<$1.endedAt}.map(\.id)
+        let next=pendingExports+ids.filter{!pendingExports.contains($0)}
+        try persistence.save(StoredData(tasks:activeTask.map{[$0]+tasks} ?? tasks,history:history,goals:goals,atlas:atlas,pendingExports:next,achievementAtlas:achievementAtlas))
+        pendingExports=next;retryExports()
+    }
+
     func retryExports() {
         guard atlas.vaultBookmark != nil else { return }
+        inlineMessage=nil
         for id in pendingExports {
             guard let record=history.first(where:{$0.id==id}) else { continue }
             do {

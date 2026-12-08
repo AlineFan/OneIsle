@@ -3,7 +3,7 @@ export type Point=[number,number];
 export type EntityType='achievement'|'milestone'|'checkpoint'|'city'|'origin';
 export interface Entity { id:string; type:EntityType; title:string; asset:string; point:Point; progress:number; festive:boolean; rotation:number; route?:Point[]; roof?:number; }
 export interface Domain { id:string; name:string; seed:number; polygons:Point[][]; green:number; growth:Point[]; entities:Entity[]; }
-export interface WorldState { version:1; origin?:Point; domains:Domain[]; active:string; theme:'day'|'night'; }
+export interface WorldState { version:1; origin?:Point; originTitle?:string; domains:Domain[]; active:string; theme:'day'|'night'; }
 export interface Frame { x:number; z:number; unit:number; }
 export function frame(d:Domain):Frame {
   const points=d.polygons.flat(),xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
@@ -33,6 +33,7 @@ export function decodeWorld(value:unknown):WorldState {
   const validPoint=(p:unknown):p is Point=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
   if(!w||w.version!==1||!Array.isArray(w.domains)||!['day','night'].includes(w.theme))throw Error('Invalid atlas world');
   if(w.origin&&!validPoint(w.origin))throw Error('Invalid journey origin');
+  if(w.originTitle!==undefined&&typeof w.originTitle!=='string')throw Error('Invalid journey origin title');
   const ids=new Set<string>(),entityIDs=new Set<string>();
   for(const d of w.domains){
     if(!d||typeof d.id!=='string'||ids.has(d.id)||!Number.isFinite(d.seed)||!Number.isFinite(d.green)||!Array.isArray(d.entities)||!Array.isArray(d.growth)||!Array.isArray(d.polygons)||!d.polygons.length||d.growth.some(p=>!validPoint(p))||d.polygons.some(poly=>!Array.isArray(poly)||poly.length<3||poly.some(p=>!validPoint(p))))throw Error('Invalid atlas domain');

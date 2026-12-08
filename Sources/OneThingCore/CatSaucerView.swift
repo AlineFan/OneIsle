@@ -12,7 +12,7 @@ struct CatSaucerView:View {
             else {TimelineView(.animation(minimumInterval:0.125,paused:reduceMotion || state == .paused)){timeline in
                 art(time:reduceMotion || state == .paused ? 0:timeline.date.timeIntervalSinceReferenceDate)
             }}
-        }.accessibilityElement(children:.ignore).accessibilityLabel("小猫驾驶的 Little City 飞碟").allowsHitTesting(false)
+        }.accessibilityElement(children:.ignore).accessibilityLabel(L("小猫驾驶的 Little City 飞碟")).allowsHitTesting(false)
     }
     private func art(time t:Double)->some View {
             Canvas { context,_ in

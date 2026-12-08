@@ -7,8 +7,7 @@ final class NotchPanelController {
     private let store: FocusStore
     private let hostingView: TransparentNotchHostingView
     private var targetScreen: NSScreen?
-    private var contentSize = CGSize(width: 356 + NotchPanelContent.shadowInset * 2,
-                                     height: 97 + NotchPanelContent.shadowBottom)
+    private var contentSize = CGSize(width:376,height:97)
     private var globalMouseMonitor: Any?
     private var localMouseMonitor: Any?
 
@@ -24,8 +23,8 @@ final class NotchPanelController {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        // Only SwiftUI draws the capsule shadow. A second window shadow creates a rectangle.
-        panel.hasShadow = false
+        // AppKit owns the sole shadow; SwiftUI supplies the transparent silhouette.
+        panel.hasShadow = true
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.becomesKeyOnlyIfNeeded = true
@@ -33,7 +32,7 @@ final class NotchPanelController {
         panel.isMovableByWindowBackground = false
         panel.acceptsMouseMovedEvents = true
         panel.animationBehavior = .none
-        panel.title = "One Thing"
+        panel.title = "OneIsle"
         hostingView.sizingOptions = [.intrinsicContentSize]
         hostingView.safeAreaRegions = []
         hostingView.wantsLayer = true
@@ -81,6 +80,7 @@ final class NotchPanelController {
         let frame = CGRect(x: x, y: screen.frame.maxY - height, width: width, height: height)
         if panel.frame != frame {
             panel.setFrame(frame, display: true)
+            panel.invalidateShadow()
         }
         updateMousePassthrough()
     }
@@ -115,15 +115,10 @@ final class NotchPanelController {
         }
     }
 
-    private var islandFrame: CGRect {
-        CGRect(x: panel.frame.minX + NotchPanelContent.shadowInset,
-               y: panel.frame.minY + NotchPanelContent.shadowBottom,
-               width: max(0, panel.frame.width - NotchPanelContent.shadowInset * 2),
-               height: max(0, panel.frame.height - NotchPanelContent.shadowBottom))
-    }
+    private var islandFrame: CGRect {panel.frame}
 
     private func updateMousePassthrough() {
-        // Transparent shadow margins must never intercept clicks intended for another app.
+        // The system shadow is outside the window and never captures pointer events.
         panel.ignoresMouseEvents = !islandFrame.contains(NSEvent.mouseLocation)
     }
 
@@ -171,24 +166,20 @@ private final class TransparentNotchHostingView: NSHostingView<NotchPanelContent
 }
 
 private struct NotchPanelContent: View {
-    static let shadowInset: CGFloat = 128
-    static let shadowBottom: CGFloat = 160
     let store: FocusStore
     let onModeSelected: (DisplayMode) -> Void
 
     var body: some View {
-        IslandView(store: store)
+        IslandView(store: store,presentation:.floatingPanel)
             .contextMenu {
-                Button("自动适配屏幕") { onModeSelected(.automatic) }
-                Button("始终使用菜单栏") { onModeSelected(.menuBar) }
+                Button(L("自动适配屏幕")) { onModeSelected(.automatic) }
+                Button(L("始终使用菜单栏")) { onModeSelected(.menuBar) }
                 #if DEBUG
-                Button("显示顶部胶囊（调试）") { onModeSelected(.debugNotch) }
+                Button(L("显示顶部胶囊（调试）")) { onModeSelected(.debugNotch) }
                 #endif
                 Divider()
-                Button("退出 One Thing") { NSApp.terminate(nil) }
+                Button(L("退出 OneIsle")) { NSApp.terminate(nil) }
             }
-            .padding(.horizontal, Self.shadowInset)
-            .padding(.bottom, Self.shadowBottom)
             .fixedSize(horizontal: true, vertical: true)
             .preferredColorScheme(store.atlas.theme == .night ? .dark:.light)
     }

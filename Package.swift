@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "OneThing",
+    defaultLocalization: "zh-Hans",
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "OneThingCore", targets: ["OneThingCore"]),

@@ -14,6 +14,9 @@ final class ObsidianExporterTests:XCTestCase {
         }
         let text=try String(contentsOf:vault.appendingPathComponent("OneThing/FocusLog.md"),encoding:.utf8)
         XCTAssertEqual(text.components(separatedBy:"schema_version: 2").count-1,1)
+        XCTAssertTrue(text.contains("app: OneIsle\n"))
+        XCTAssertTrue(text.contains("#oneisle #focus"))
+        XCTAssertFalse(text.contains("#onething"))
         XCTAssertEqual(text.components(separatedBy:"<!-- one-thing:").count-1,4)
         for status in ["completed_early","completed","completed_overtime","interrupted"]{XCTAssertTrue(text.contains("- status:: \(status)\n"))}
         XCTAssertTrue(text.contains("- path_progress:: 0.4200"));XCTAssertTrue(text.contains("42/100 (42.0%)"))

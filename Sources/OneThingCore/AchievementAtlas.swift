@@ -1,9 +1,11 @@
 import Foundation
 
 enum AchievementKind:String,Codable,CaseIterable {
-    case pineTree,oakTree,cottage,watchtower,academyHall,grass,daisy,poppy,lavender,birch,blossom,barn,lighthouse
-    var title:String {switch self{case .pineTree:return "松树";case .oakTree:return "橡树";case .cottage:return "小屋";case .watchtower:return "石塔";case .academyHall:return "会馆";case .grass:return "草皮";case .daisy:return "雏菊";case .poppy:return "虞美人";case .lavender:return "薰衣草";case .birch:return "白桦";case .blossom:return "花树";case .barn:return "谷仓";case .lighthouse:return "灯塔"}}
+    case pineTree,oakTree,cottage,watchtower,academyHall,grass,daisy,poppy,lavender,birch,blossom,barn,lighthouse,festivalTree,celebrationFlags,festivalLights,mill,road,fountain,stall,dock,marble
+    var title:String {switch self{case .fountain:return L("喷泉");case .stall:return L("摊位");case .dock:return L("码头");case .marble:return L("大理石台");case .mill:return L("风车");case .road:return L("小径");case .pineTree:return L("松树");case .oakTree:return L("橡树");case .cottage:return L("小屋");case .watchtower:return L("石塔");case .academyHall:return L("会馆");case .grass:return L("草皮");case .daisy:return L("雏菊");case .poppy:return L("虞美人");case .lavender:return L("薰衣草");case .birch:return L("柏树");case .blossom:return L("果树");case .barn:return L("谷仓");case .lighthouse:return L("灯塔");case .festivalTree:return L("庆典树");case .celebrationFlags:return L("庆典彩旗");case .festivalLights:return L("节日灯串")}}
+    var isDecoration:Bool {[.festivalTree,.celebrationFlags,.festivalLights].contains(self)}
     var isPlant:Bool {isTree || [.grass,.daisy,.poppy,.lavender].contains(self)}
+    static let focusChoices:[Self]=[.pineTree,.oakTree,.birch,.blossom,.grass,.daisy,.poppy,.lavender]
     var isTree:Bool {[.pineTree,.oakTree,.birch,.blossom].contains(self)}
 }
 struct MapDomain:Identifiable,Codable,Equatable {
@@ -49,6 +51,8 @@ struct MapAchievement:Identifiable,Codable,Equatable {
     var placed:Bool? = nil
     var rotation:Int? = nil
     var isPlaced:Bool {placed ?? true}
+    var isFocusReward:Bool {recordID != nil}
+    func allows(_ kind:AchievementKind)->Bool {!isFocusReward || kind.isPlant}
 }
 struct DomainMilestone:Identifiable,Codable,Equatable {
     let id:UUID
@@ -116,7 +120,7 @@ struct AchievementAtlas:Codable,Equatable {
     static let pigments:[UInt32]=[0x7FA372,0x6590AF,0xCE9B4B,0xC66D57,0x92749A]
     static let roofs:[UInt32]=[0x47788D,0xC79940,0xC5522F,0x7EAA61,0x8E9599]
     static func initial(goals:[AtlasGoal]=[],history:[FocusRecord]=[])->Self {
-        let names=["AI 研发领域","产品与设计","阅读与写作"]
+        let names=[L("AI 研发领域"),L("产品与设计"),L("阅读与写作")]
         let domains=[0,2,1].enumerated().map { i,shore -> MapDomain in
             let outline=AtlasGeography.shared.shores[shore].map{AtlasPoint(x:($0.x-480)*1.3,y:($0.y-300)*1.3)}
             let xs=outline.map(\.x),ys=outline.map(\.y),left=xs.min()!,right=xs.max()!,top=ys.min()!,bottom=ys.max()!
@@ -173,7 +177,7 @@ struct AchievementAtlas:Codable,Equatable {
             if center.distance(to:journeyOrigin)>max(rx,ry)*1.12+60,scenery.allSatisfy({center.distance(to:$0.0)>max(rx,ry)*1.12+$0.1+28}),domains.allSatisfy({$0.center.distance(to:center)>max(rx,ry)*1.12+max($0.radiusX,$0.radiusY)*1.12+28}) {break}
             index+=1
         }
-        let domain=AtlasDomainGeometry.archipelago(id:id,name:name.isEmpty ? "新领域 \(domains.count+1)":name,accent:accent,center:center,seed:seed)
+        let domain=AtlasDomainGeometry.archipelago(id:id,name:name.isEmpty ? L("新领域 {0}", domains.count+1):name,accent:accent,center:center,seed:seed)
         let nearest=domains.min{$0.center.distance(to:center)<$1.center.distance(to:center)}!
         links.append(AtlasDomainGeometry.link(domain,nearest));domains.append(domain);activeDomainID=id
         return domain
@@ -181,7 +185,7 @@ struct AchievementAtlas:Codable,Equatable {
     @discardableResult mutating func addMilestone(title:String,steps:Int,kind:AchievementKind,at point:AtlasPoint,domain:MapDomain,id:UUID=UUID(),completed:Int=0)->UUID {
         let position=AtlasDomainGeometry.snap(point,inside:domain)
         let route=journeyRoute(to:position)
-        milestones.append(DomainMilestone(id:id,domainID:domain.id,title:title.isEmpty ? "阶段目标":title,position:position,targetSteps:max(1,steps),completedSteps:min(max(0,completed),max(1,steps)),kind:kind,seed:SeededRNG.seed(id),route:route))
+        milestones.append(DomainMilestone(id:id,domainID:domain.id,title:title.isEmpty ? L("阶段目标"):title,position:position,targetSteps:max(1,steps),completedSteps:min(max(0,completed),max(1,steps)),kind:kind,seed:SeededRNG.seed(id),route:route))
         activeDomainID=domain.id;return id
     }
     // Flight routes can cross water; every goal branches from the same departure point.
@@ -208,7 +212,7 @@ struct AchievementAtlas:Codable,Equatable {
     }
     @discardableResult mutating func plant(title:String,note:String,kind:AchievementKind,at point:AtlasPoint,domain:MapDomain,now:Date=Date())->UUID {
         let id=UUID()
-        achievements.append(MapAchievement(id:id,domainID:domain.id,title:title.isEmpty ? "专注成果":title,kind:kind,roofColor:domain.accent,position:AtlasDomainGeometry.snap(point,inside:domain),seed:SeededRNG.seed(id),minutes:0,completedAt:now,note:note,obsidianPath:nil,recordID:nil))
+        achievements.append(MapAchievement(id:id,domainID:domain.id,title:title.isEmpty ? L("专注成果"):title,kind:kind,roofColor:domain.accent,position:AtlasDomainGeometry.snap(point,inside:domain),seed:SeededRNG.seed(id),minutes:0,completedAt:now,note:note,obsidianPath:nil,recordID:nil))
         activeDomainID=domain.id;return id
     }
     mutating func advance(_ id:UUID,by steps:Int) {

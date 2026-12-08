@@ -74,7 +74,7 @@ final class IslandPreviewSession {
 
     private func restartActiveTask(at progress: Double) throws {
         let selected = store.activeTask ?? store.tasks.first
-            ?? FocusTask(title: "打磨 One Thing 交互原型", plannedSeconds: 7200)
+            ?? FocusTask(title: "打磨 OneIsle 交互原型", plannedSeconds: 7200)
         let expanded = store.isExpanded
         let tasks = [selected] + store.tasks.filter { $0.id != selected.id }
         try persistence.save(StoredData(tasks: tasks, history: store.history))
@@ -89,7 +89,7 @@ final class IslandPreviewSession {
         let finishedAt = Calendar.current.startOfDay(for: date).addingTimeInterval(100 * 60)
         return StoredData(
             tasks: [
-                FocusTask(title: "打磨 One Thing 交互原型", plannedSeconds: 120 * 60),
+                FocusTask(title: "打磨 OneIsle 交互原型", plannedSeconds: 120 * 60),
                 FocusTask(title: "编写 SwiftUI 悬浮窗口控制器", plannedSeconds: 60 * 60),
                 FocusTask(title: "补充 XCTest 计时器单元测试", plannedSeconds: 45 * 60),
                 FocusTask(title: "整理发布清单与图标细节", plannedSeconds: 25 * 60)
@@ -156,7 +156,7 @@ private struct IslandPreviewScene: View {
                 if session.store.isExpanded || mustStayExpanded {
                     HStack {
                         Spacer()
-                        IslandView(store: session.store, presentation: .menuBar)
+                        IslandView(store: session.store, presentation: .popover)
                             .id(ObjectIdentifier(session.store))
                     }
                     .padding(.top, 34)
@@ -196,7 +196,7 @@ private struct IslandPreviewScene: View {
     private var menuBar: some View {
         HStack(spacing: 16) {
             Image(systemName: "apple.logo").font(.system(size: 13))
-            Text("One Thing").fontWeight(.semibold)
+            Text("OneIsle").fontWeight(.semibold)
             ForEach(["文件", "编辑", "窗口"], id: \.self) { item in
                 Text(item).foregroundStyle(Color.white.opacity(0.72))
             }
@@ -206,7 +206,7 @@ private struct IslandPreviewScene: View {
                     session.store.isExpanded = mustStayExpanded || !session.store.isExpanded
                 } label: {
                     HStack(spacing: 6) {
-                        PixelCatUFOView(state: session.store.appState, pixelSize: 1)
+                        CatSaucerView(state:session.store.appState,renderScale:0.4)
                         Text(session.store.appState == .idle ? "—" : session.store.timerText)
                             .font(.system(size: 11.5, weight: .semibold))
                             .monospacedDigit()
@@ -220,7 +220,7 @@ private struct IslandPreviewScene: View {
                     .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 0.5))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("展开 One Thing")
+                .accessibilityLabel("展开 OneIsle")
             }
             HStack(spacing: 12) {
                 Image(systemName: "wifi").font(.system(size: 12))

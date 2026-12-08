@@ -5,6 +5,7 @@ struct AtlasTrackView:View {
     let state:FocusAppState
     let progress:Double
     var height:CGFloat=44
+    var cornerRadius:CGFloat=14
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body:some View {
         let night=theme == .night
@@ -48,6 +49,6 @@ struct AtlasTrackView:View {
                     CatSaucerView(state:state,night:night).scaleEffect(0.92).position(x:x+26,y:height/2)
                 }
             }
-        }.frame(height:height).clipShape(RoundedRectangle(cornerRadius:14)).overlay(RoundedRectangle(cornerRadius:14).strokeBorder(AtlasUIColors(night:night).borderHover,lineWidth:0.5))
+        }.frame(height:height).clipShape(RoundedRectangle(cornerRadius:cornerRadius)).overlay(RoundedRectangle(cornerRadius:cornerRadius).strokeBorder(cornerRadius == 0 ? .clear:AtlasUIColors(night:night).borderHover,lineWidth:0.5))
     }
 }

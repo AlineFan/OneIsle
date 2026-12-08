@@ -23,7 +23,7 @@ extension AchievementAtlas {
             checkpoints[i].title=title
         } else {
             guard AtlasDomainGeometry.contains(point,in:domain) else{throw AtlasActionError.water}
-            if let issue=achievementPlacementIssue(at:point,kind:.academyHall){throw issue}
+            if let issue=achievementPlacementIssue(at:point,kind:.lighthouse){throw issue}
             checkpoints.append(AtlasCheckpoint(id:UUID(),domainID:domainID,title:title,position:point))
         }
     }

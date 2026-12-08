@@ -24,6 +24,25 @@ export function atlasAdapter(): Plugin {
       replace('if (f.terrain.height[columnIndex(x, z)] !== 0) return false;',`if (f.terrain.height[columnIndex(x, z)] !== 0 || ${blocked('f.terrain','columnIndex(x, z)')}) return false;`);
       return {code:source,map:null};
     }
+    if (file.endsWith('/src/gen/floor/gardens.ts')) {
+      replace('const blooms = bloomsOf(s.seed);',"const chosen=(c.plan.world as typeof c.plan.world & {atlasFlowers?:Map<number,string>}).atlasFlowers?.get(cell); const blooms = chosen ? [chosen,chosen,chosen] : bloomsOf(s.seed);");
+      return {code:source,map:null};
+    }
+    if (file.endsWith('/src/gen/floor/garden.gen.ts')) {
+      replace("import { CELL_H, keyX, keyY, keyZ }", "import { CELL_H, keyX, keyY, keyZ, neighbor }");
+      replace("import { MeshBuilder }", "import { MeshBuilder, PATTERN }");
+      replace("import { linksOf } from './sheet';", "import { linksOf, cellSlab } from './sheet';\nimport { PALETTE } from '@/style/palette';");
+      const turf="(plan.world as typeof plan.world & {atlasTurf?:Set<number>}).atlasTurf";
+      replace('for (const cell of s.cells) PLANT[role](ctx, cell);', `for (const cell of s.cells) {
+        if (${turf}?.has(cell)) {
+          const y0=keyY(cell)*CELL_H;
+          b.with({color:PALETTE.garden,pattern:PATTERN.none,ink:'ground'},()=>cellSlab(b,cell,d=>ctx.cells.has(neighbor(cell,d)),{y0,y1:y0+FLOOR.gardenLift,round:FLOOR.gardenRound}));
+        } else PLANT[role](ctx,cell);
+      }`);
+      replace("if (f.type !== 'garden-piece' || f.cell === undefined) continue;", `if (f.type !== 'garden-piece' || f.cell === undefined || ${turf}?.has(f.cell)) continue;`);
+      replace("f.type === 'floor-link' || f.type === 'garden-piece' ? null : undefined", `f.type === 'floor-link' || f.type === 'garden-piece' || (f.cell !== undefined && ${turf}?.has(f.cell)) ? null : undefined`);
+      return {code:source,map:null};
+    }
     if (file.endsWith('/src/gen/house/house.gen.ts')) {
       const marker="const persona = personalityOf(s.seed, s.color, role, s.cells.length, tags?.has('rustic') ?? false, structureStyle(plan.world, s));";
       replace(marker,marker+"\n  const atlasRoof=(plan.world as typeof plan.world & {atlasRoofs?:Record<string,string>}).atlasRoofs?.[String(s.id)]; if(atlasRoof){persona.roofColor=atlasRoof;persona.cover='shingles';}");

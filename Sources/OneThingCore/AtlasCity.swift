@@ -2,7 +2,7 @@ import Foundation
 
 enum CityKind:String,Codable,CaseIterable {
     case house,hall,tower,tree,pineTree,road
-    var title:String {switch self {case .house:return "住宅";case .hall:return "会馆";case .tower:return "石塔";case .tree:return "橡树";case .pineTree:return "松树";case .road:return "道路"}}
+    var title:String {switch self {case .house:return L("住宅");case .hall:return L("会馆");case .tower:return L("石塔");case .tree:return L("橡树");case .pineTree:return L("松树");case .road:return L("道路")}}
 }
 struct CityPiece:Identifiable,Codable,Equatable {
     var id=UUID()
@@ -22,7 +22,7 @@ struct CityPiece:Identifiable,Codable,Equatable {
 }
 enum CityPlacementError:LocalizedError {
     case water,occupied,height,noRoom
-    var errorDescription:String? {switch self {case .water:return "请放在陆地上，避开河岸";case .occupied:return "这个位置已经有建筑或目标";case .height:return "住宅最多叠加三层";case .noRoom:return "这个领域没有足够空地生成小镇"}}
+    var errorDescription:String? {switch self {case .water:return L("请放在陆地上，避开河岸");case .occupied:return L("这个位置已经有建筑或目标");case .height:return L("住宅最多叠加三层");case .noRoom:return L("这个领域没有足够空地生成小镇")}}
 }
 enum AtlasCity {
     static let stepX=22/sqrt(2.0),stepY=22/sqrt(2.0)*0.58

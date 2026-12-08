@@ -29,13 +29,13 @@ enum FeedbackTag: String, Codable, CaseIterable, Identifiable {
 
 struct FocusRecord: Identifiable, Codable, Equatable {
     let id: UUID
-    let task: FocusTask
+    var task: FocusTask
     let startedAt: Date
     let endedAt: Date
     let focusedSeconds: TimeInterval
     let overtimeSeconds: TimeInterval
     let tags: Set<FeedbackTag>
-    let notes: String
+    var notes: String
     var outcome: FocusOutcome? = nil
     var goalTitle: String? = nil
     var pathProgress: Double? = nil
@@ -76,9 +76,9 @@ enum FocusError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidGoal: return "目标名称不能为空，目标步数须为 1–10000 且不能少于已完成步数。"
-        case .invalidTask: return "任务名称不能为空，预计时间必须大于零。"
-        case .invalidTransition: return "当前状态无法执行此操作。"
+        case .invalidGoal: return L("目标名称不能为空，目标步数须为 1–10000 且不能少于已完成步数。")
+        case .invalidTask: return L("任务名称不能为空，预计时间必须大于零。")
+        case .invalidTransition: return L("当前状态无法执行此操作。")
         }
     }
 }
