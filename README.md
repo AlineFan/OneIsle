@@ -6,6 +6,10 @@ A native macOS focus companion. Grow plants through focused work, celebrate achi
 
 ![OneIsle：菜单栏专注面板与岛屿地图](Docs/images/oneisle.png)
 
+## 下载
+
+前往 [**Releases**](https://github.com/AlineFan/OneIsle/releases/latest) 下载最新安装包（macOS 14+，Apple Silicon，已经过 Apple 公证）。打开 dmg，把 OneIsle 拖入「应用程序」即可使用。
+
 ## 为什么做 OneIsle
 
 待办完成之后，通常只留下一个勾，或从列表里消失。但那些认真学习、写作、运动和创造的时间，值得留下更具体的痕迹。
@@ -59,19 +63,7 @@ zsh Scripts/build-app.sh
 open .build/OneIsle.app
 ```
 
-应用从菜单栏运行，可通过菜单打开面板和地图。当前构建脚本使用本地 ad-hoc 签名，不是经过 Apple 公证的发行安装包。
-
-### 测试
-
-完成上述依赖安装后：
-
-```sh
-swift test
-npm --prefix AtlasWebEngine test
-npm --prefix AtlasWebEngine run typecheck
-```
-
-测试覆盖专注状态、存储、奖励来源限制、地图放置与同步、界面结构及本地化等。各版本的实际验证范围见 [开发记录](Docs/DevelopmentHistory.md) 和 [本地化验收记录](Docs/Localization55.md)；这些记录不等于所有设备与交互均已验收。
+应用从菜单栏运行，可通过菜单打开面板和地图。源码构建使用本地 ad-hoc 签名；正式的公证发行包由 `Scripts/release-app.sh` 产出并发布在 Releases。
 
 ### 代码结构
 
