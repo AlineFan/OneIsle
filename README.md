@@ -8,7 +8,7 @@ A native macOS focus companion. Grow plants through focused work, celebrate achi
 
 ## 下载
 
-前往 [**Releases**](https://github.com/AlineFan/OneIsle/releases/latest) 下载最新安装包（macOS 14+，Apple Silicon，已经过 Apple 公证）。打开 dmg，把 OneIsle 拖入「应用程序」即可使用。
+前往 [**Releases**](https://github.com/AlineFan/OneIsle/releases/latest) 下载最新安装包（macOS 14+，Apple Silicon）。打开 dmg，把 OneIsle 拖入「应用程序」即可使用。
 
 ## 为什么做 OneIsle
 
