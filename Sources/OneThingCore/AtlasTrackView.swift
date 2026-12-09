@@ -40,13 +40,13 @@ struct AtlasTrackView:View {
                         if state != .idle {
                             let colors:[UInt32]=night ? [0xFF6154,0xFFA838,0xFFE252,0x52D678,0x68D4FF,0xC982FF]:[0xD6563E,0xE39038,0xE8C24A,0x62A85C,0x5695C2,0x9B6FB5]
                             for (k,color) in colors.enumerated(){
-                                var trail=Path();let y=height*0.47+Double(k)*1.6
-                                trail.move(to:CGPoint(x:0,y:y));trail.addCurve(to:CGPoint(x:x+7,y:y+1),control1:CGPoint(x:x*0.35,y:y-2),control2:CGPoint(x:x*0.7,y:y+3))
+                                var trail=Path();let y=height*0.65+Double(k)*1.6
+                                trail.move(to:CGPoint(x:0,y:y));trail.addCurve(to:CGPoint(x:x+10,y:y+1),control1:CGPoint(x:x*0.35,y:y-2),control2:CGPoint(x:x*0.7,y:y+3))
                                 c.stroke(trail,with:.color(Theme.color(hex:color).opacity(state == .paused ? 0.2:0.48)),style:StrokeStyle(lineWidth:1.5,lineCap:.round))
                             }
                         }
                     }
-                    CatSaucerView(state:state,night:night).scaleEffect(0.92).position(x:x+26,y:height/2)
+                    CatSaucerView(state:state,night:night).scaleEffect(0.8).position(x:x+26,y:height/2)
                 }
             }
         }.frame(height:height).clipShape(RoundedRectangle(cornerRadius:cornerRadius)).overlay(RoundedRectangle(cornerRadius:cornerRadius).strokeBorder(cornerRadius == 0 ? .clear:AtlasUIColors(night:night).borderHover,lineWidth:0.5))

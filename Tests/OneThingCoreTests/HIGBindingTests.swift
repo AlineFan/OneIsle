@@ -67,10 +67,10 @@ final class HIGBindingTests:XCTestCase {
     }
     @MainActor func testMenuBarCatSaucerRendersAtNativeIconSize() throws {
         _ = NSApplication.shared
-        let renderer=ImageRenderer(content:CatSaucerView(state:.focusing,fixedTime:1,renderScale:26/60.0))
+        let renderer=ImageRenderer(content:CatSaucerView(state:.focusing,fixedTime:1,renderScale:24/60.0))
         renderer.scale=2
         let image=try XCTUnwrap(renderer.cgImage)
-        XCTAssertEqual(image.width,52)
+        XCTAssertEqual(image.width,38)
         XCTAssertGreaterThanOrEqual(image.height,36)
         let data=try XCTUnwrap(image.dataProvider?.data)
         let bytes=CFDataGetBytePtr(data)!

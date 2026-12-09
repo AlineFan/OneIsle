@@ -84,7 +84,7 @@ enum LittleCityArt {
         guard let mesh=meshes[name] else{return nil}
         let isBuilding=["cottage","townhouse","tallhouse","longhouse","hall","tower"].contains(name)
         func elevation(_ y:Double)->Double {y}
-        let angle=(name=="cat" ? 0:Double.pi/4)+Double(rotation%4)*Double.pi/2,cosine=cos(angle),sine=sin(angle)
+        let angle=Double.pi/4+Double(rotation%4)*Double.pi/2,cosine=cos(angle),sine=sin(angle)
         func project(_ i:Int)->CGPoint {
             let x=mesh.position[i*3],y=mesh.position[i*3+1],z=mesh.position[i*3+2]
             return CGPoint(x:(x*cosine-z*sine)*22,y:((x*sine+z*cosine)*0.58-elevation(y)*0.9)*22)
@@ -112,9 +112,8 @@ enum LittleCityArt {
             let illumination=pattern==25 ? 1:0.82+0.18*max(0,mesh.normal[i*3+1]*0.8-mesh.normal[i*3]*0.2+mesh.normal[i*3+2]*0.35)
             if night && pattern != 25 {rgb=rgb.enumerated().map{ $0.element * [0.42,0.5,0.6][$0.offset] }}
             let path=CGMutablePath();path.move(to:vertices[i]);path.addLine(to:vertices[i+1]);path.addLine(to:vertices[i+2]);path.closeSubpath()
-            let alpha=name=="dome" ? 0.24:1.0
             bitmap.setShouldAntialias(false)
-            bitmap.setFillColor(CGColor(red:rgb[0]*illumination,green:rgb[1]*illumination,blue:rgb[2]*illumination,alpha:alpha));bitmap.addPath(path);bitmap.fillPath();bitmap.setShouldAntialias(true)
+            bitmap.setFillColor(CGColor(red:rgb[0]*illumination,green:rgb[1]*illumination,blue:rgb[2]*illumination,alpha:1));bitmap.addPath(path);bitmap.fillPath();bitmap.setShouldAntialias(true)
             if [2,4,6,15,16].contains(pattern) {
                 bitmap.saveGState();bitmap.addPath(path);bitmap.clip()
                 bitmap.setStrokeColor(CGColor(gray:night ? 0.72:0.2,alpha:0.5));bitmap.setLineWidth(0.28)
@@ -137,7 +136,6 @@ enum LittleCityArt {
                 }
                 bitmap.restoreGState()
             }
-            if name=="dome" {continue}
             bitmap.setStrokeColor(CGColor(red:night ? 0.56:0.23,green:night ? 0.64:0.19,blue:night ? 0.64:0.16,alpha:0.7));bitmap.setLineWidth(0.36)
             for j in 0..<3 {
                 let a=i+j,b=i+(j+1)%3,neighbors=edges[edgeKey(a,b)] ?? []

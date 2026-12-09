@@ -115,10 +115,10 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             ? 0 : Int(Date().timeIntervalSinceReferenceDate / 0.21) % 28
         let scale = button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         if renderedState != store.appState || renderedFrame != frame || renderedScale != scale {
-            let renderer = ImageRenderer(content: CatSaucerView(state:store.appState,fixedTime:Double(frame)*0.21,renderScale:26/60.0))
+            let renderer = ImageRenderer(content: CatSaucerView(state:store.appState,fixedTime:Double(frame)*0.21,renderScale:24/60.0))
             renderer.scale = scale
             if let image = renderer.nsImage {
-                image.size = NSSize(width: 26, height: 18)
+                image.size = NSSize(width: 18.8, height: 20.4)
                 image.isTemplate = false
                 button.image = image
                 renderedState = store.appState

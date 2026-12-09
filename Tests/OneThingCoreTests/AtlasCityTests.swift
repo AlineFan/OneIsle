@@ -8,7 +8,7 @@ final class AtlasCityTests:XCTestCase {
         object.removeValue(forKey:"city")
         let loaded=try JSONDecoder().decode(AchievementAtlas.self,from:JSONSerialization.data(withJSONObject:object))
         XCTAssertTrue(loaded.cityPieces.isEmpty)
-        for key in ["cottage","townhouse","tallhouse","hall","tower","saucer","dome","cat","lights0","lights1"] {
+        for key in ["cottage","townhouse","tallhouse","hall","tower"] {
             let m=try XCTUnwrap(LittleCityArt.meshes[key])
             XCTAssertGreaterThan(m.position.count,300)
             XCTAssertEqual(m.position.count,m.normal.count);XCTAssertEqual(m.position.count,m.color.count)

@@ -22,6 +22,7 @@ cat > "$app_bundle/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>OneIsle</string>
 <key>CFBundleDisplayName</key><string>OneIsle</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleShortVersionString</key><string>0.8.1</string>
 <key>CFBundleVersion</key><string>55</string>
 <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
